@@ -301,7 +301,7 @@ export function useDrop() {
               break;
             case "expired":
               fail(
-                "This code has had its little moment. Get a fresh one to keep going.",
+                "This pairing code expired. Get a new code to continue.",
                 "expired",
               );
               break;

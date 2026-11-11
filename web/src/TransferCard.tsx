@@ -42,8 +42,8 @@ export function TransferCard({
   const title = ready
     ? incoming
       ? plural
-        ? "Your files are here."
-        : "Your file is here."
+        ? "Files received"
+        : "File received"
       : `Delivered to ${peer}`
     : t.status === "cancelled"
       ? "Drop cancelled"
@@ -53,17 +53,17 @@ export function TransferCard({
   const status =
     t.status === "offered"
       ? incoming
-        ? "Review the drop below"
+        ? ""
         : "Waiting for them to receive"
       : ready
         ? incoming
-          ? "Received · Save to your device below"
+          ? "Save to your device below."
           : "Received on their device. Ready for them to save."
         : t.status === "transferring"
           ? `${incoming ? "Receiving" : "Sending"} ${Math.min(t.fileIndex + 1, count)} of ${count} · ${Math.round(t.progress * 100)}%`
           : t.status === "declined"
             ? "No files were sent"
-            : "You can try another drop";
+            : "";
 
   return (
     <section
@@ -94,7 +94,7 @@ export function TransferCard({
           </button>
         )}
       </div>
-      <p className="transfer-status">{status}</p>
+      {status && <p className="transfer-status">{status}</p>}
       {t.status === "transferring" && (
         <progress
           value={t.progress}
@@ -173,11 +173,6 @@ export function TransferCard({
             Download file
           </a>
         ))}
-      {incoming && ready && plural && (
-        <p className="receive-hint">
-          One ZIP, or save files individually above.
-        </p>
-      )}
     </section>
   );
 }

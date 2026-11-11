@@ -130,6 +130,12 @@ for (const relay of [false, true]) {
       await expect(
         p.receiver.getByRole("button", { name: "Receive & replace" }),
       ).toBeVisible();
+      await expect(
+        p.receiver.getByText(
+          "Save your previous drop first. Receiving this one replaces its downloads.",
+          { exact: true },
+        ),
+      ).toBeVisible();
       await p.receiver.getByRole("button", { name: "No thanks" }).click();
       const retained = p.receiver.waitForEvent("download");
       await p.receiver.getByRole("link", { name: "Download file" }).click();

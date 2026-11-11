@@ -31,9 +31,7 @@ export function validateFiles(files: unknown): FileDetails[] {
       throw new Error("Invalid file details.");
     total += f.size;
     if (total > MAX_TOTAL_SIZE)
-      throw new Error(
-        "Keep it little: each drop can be up to 100 MB in total.",
-      );
+      throw new Error("Each drop can be up to 100 MB in total.");
     return { name: safeFilename(f.name), size: f.size, mime: f.mime };
   });
 }

@@ -2,18 +2,13 @@ import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
   ArrowRight,
   Check,
-  ChevronRight,
   Copy,
-  Heart,
   Link2,
   LoaderCircle,
   LockKeyhole,
   Plus,
-  Radio,
   RotateCcw,
-  Send,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { formatCode } from "./protocol";
 import { useDrop } from "./useDrop";
@@ -71,11 +66,6 @@ function DeviceConnection({
           )}
           {connecting ? "Connecting…" : "Connected"}
         </h2>
-        <p>
-          {connecting
-            ? "Finding a path between you."
-            : "Ready to send, both ways."}
-        </p>
       </div>
       <div className="connection-pair">
         <div
@@ -196,41 +186,28 @@ export default function App() {
             mochi<span className="wordmark-dot">.</span>
           </span>
         </a>
-        <span className="header-note">
-          <span className="live-dot" /> Little files. Big connections.
-        </span>
-        <a className="about-link" href="#how-it-works">
-          How it works <ChevronRight size={14} />
-        </a>
       </header>
       <main>
         <section className="intro">
-          <div className="eyebrow">
-            <Sparkles size={13} /> A LITTLE FILE DROP
-          </div>
           <h1>
             From here.
             <br className="mobile-break" /> To there
             <span className="heading-period">.</span>
           </h1>
-          <p>
-            Your files, a little closer. Send them straight to another device.
-            <br className="desktop-break" /> No accounts. No cables. No big
-            deal.
-          </p>
+          <p>Send files between devices. No account needed.</p>
         </section>
         <section className="drop-workspace" aria-label="File sharing">
           <div className="device-card">
             <div className="card-label">
               <span className="step">01</span>{" "}
-              {paired || pairing ? "YOUR TWO DEVICES" : "MEET YOUR DEVICE"}{" "}
+              {paired || pairing ? "YOUR DEVICES" : "CONNECT DEVICES"}{" "}
               {!paired && !pairing && (
                 <span className={`status-pill ${ended ? "offline" : ""}`}>
                   <span className="live-dot" />
                   {ended
                     ? "Offline"
                     : drop.status === "loading"
-                      ? "Waking up"
+                      ? "Connecting…"
                       : "Online"}
                 </span>
               )}
@@ -243,7 +220,7 @@ export default function App() {
               >
                 <Mochi name={drop.name} />
                 <div className="identity-text">
-                  <span>You're a</span>
+                  <span>This device</span>
                   <div className="device-name">
                     <h2>{drop.name || "Little Mochi"}</h2>
                     <NameShuffle
@@ -271,11 +248,11 @@ export default function App() {
             ) : !ended ? (
               <>
                 <div className="code-label">
-                  <span>Your secret hello</span>
+                  <span>Pairing code</span>
                   <span>
                     {drop.identity
                       ? `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")} left`
-                      : "Just a moment…"}
+                      : "Loading…"}
                   </span>
                 </div>
                 <div className="own-code">
@@ -293,7 +270,6 @@ export default function App() {
                 </div>
                 <p className="code-hint">
                   Enter this code on your other device.
-                  <br /> Or enter theirs below. Either way works.
                 </p>
                 {drop.identity && (
                   <PairingQr
@@ -303,7 +279,7 @@ export default function App() {
                   />
                 )}
                 <div className="or-divider">
-                  <span>OR, SAY HELLO FIRST</span>
+                  <span>OR</span>
                 </div>
                 <form
                   onSubmit={(e) => {
@@ -350,25 +326,24 @@ export default function App() {
                 <div className="paired-icon ended">
                   <RotateCcw size={23} />
                 </div>
-                <h3>A fresh start?</h3>
-                <p>New drop, new code, same little magic.</p>
+                <h3>
+                  {drop.status === "expired"
+                    ? "Code expired"
+                    : "Connection ended"}
+                </h3>
                 <button className="text-button" onClick={reset}>
                   <RotateCcw size={14} />
-                  Get a fresh code
+                  Get a new code
                 </button>
               </div>
             )}
-            <div className="device-footer">
-              <LockKeyhole size={13} />
-              <span>Just the two of you. That's the whole guest list.</span>
-            </div>
           </div>
 
           <div
             className={`send-card ${paired ? "is-connected" : ""} ${drop.transfers.incoming || drop.transfers.outgoing || drop.transfers.completed ? "has-transfers" : ""}`}
           >
             <div className="card-label">
-              <span className="step">02</span> MAKE THE LITTLE LEAP{" "}
+              <span className="step">02</span> SEND FILES{" "}
               <span className="tiny-arrow" aria-hidden="true">
                 ↗
               </span>
@@ -407,24 +382,11 @@ export default function App() {
               </div>
               <h2>
                 {dragging
-                  ? "A soft landing, right here."
+                  ? "Drop to send"
                   : paired
-                    ? "Ready when you are."
-                    : "Good things come in files."}
+                    ? "Drop files here"
+                    : "Connect your devices first"}
               </h2>
-              <p>
-                {paired ? (
-                  <>
-                    Drop a few files here and let them hop over.
-                    <br /> Your friend gets the final say.
-                  </>
-                ) : (
-                  <>
-                    A photo, a document, a little something.
-                    <br /> Connect your devices to send it over.
-                  </>
-                )}
-              </p>
               <button
                 className="button choose-button"
                 disabled={!paired || sending}
@@ -446,8 +408,7 @@ export default function App() {
                 }}
               />
               <span className="file-limit">
-                Any file type <span>·</span> Up to 20 files <span>·</span> 100
-                MB total
+                Up to 20 files <span>·</span> 100 MB total
               </span>
             </div>
             <div className="transfer-list" aria-live="polite">
@@ -483,19 +444,6 @@ export default function App() {
                 />
               )}
             </div>
-            <div className="send-footer">
-              <Radio size={15} />
-              <span>
-                {paired ? (
-                  <>
-                    A tiny bridge to <strong>{drop.peer}</strong>
-                  </>
-                ) : (
-                  "Waiting for a friendly connection"
-                )}
-              </span>
-              {paired && <span className="live-dot" />}
-            </div>
           </div>
         </section>
         {(drop.error || copyError) && (
@@ -508,57 +456,34 @@ export default function App() {
             )}
           </div>
         )}
-        <section
-          className="benefits"
-          id="how-it-works"
-          aria-label="How Mochi works"
-        >
-          <div>
-            <div className="benefit-icon">
-              <Send size={18} />
-            </div>
-            <h3>Device to device</h3>
+        <footer className="sharing-notes">
+          <p className="privacy-note">
+            <ShieldCheck size={15} aria-hidden="true" />
+            <span>Encrypted in transit. Never stored on our server.</span>
+          </p>
+          <details className="sharing-help" id="how-it-works">
+            <summary>How it works</summary>
+            <ol>
+              <li>
+                Open Mochi on both devices. Enter the other device's code or
+                scan its QR to connect.
+              </li>
+              <li>
+                Choose files or drag them into the send area. Either device can
+                send.
+              </li>
+              <li>
+                On the other device, receive the files, then save them
+                individually or download a ZIP.
+              </li>
+            </ol>
             <p>
-              Your file takes the direct route.
-              <br /> No upload-and-wait detour.
+              Keep the receiving page open until you've saved your files. Some
+              connections use an encrypted relay.
             </p>
-          </div>
-          <div>
-            <div className="benefit-icon">
-              <ShieldCheck size={19} />
-            </div>
-            <h3>Private by nature</h3>
-            <p>
-              Encrypted in transit. Never stored
-              <br /> on our server. Just passing through.
-            </p>
-          </div>
-          <div>
-            <div className="benefit-icon">
-              <Heart size={18} />
-            </div>
-            <h3>Less is lovely</h3>
-            <p>
-              No sign-ups, no apps to install.
-              <br /> Just open, connect, and share.
-            </p>
-          </div>
-        </section>
-        <p className="relay-note">
-          Some networks need a relay. When available, your file stays encrypted
-          the whole way.
-        </p>
+          </details>
+        </footer>
       </main>
-      <footer className="site-footer">
-        <span>
-          A little less friction. A little more{" "}
-          <span className="footer-mochi">mochi.</span>
-        </span>
-        <span>
-          Made for the space between your devices{" "}
-          <span className="footer-star">✳</span>
-        </span>
-      </footer>
     </div>
   );
 }

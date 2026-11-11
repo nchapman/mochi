@@ -35,12 +35,7 @@ export function PairingQr({ code, name }: { code: string; name: string }) {
             role="img"
             aria-label={`Scan to pair with ${name}`}
           />
-          <p>
-            Point your other device's camera here.
-            <br />
-            You'll connect automatically.
-          </p>
-          <span>Same code. Same expiry. Just less typing.</span>
+          <p>Scan with your other device's camera to connect.</p>
           {loopback && (
             <p className="qr-warning">
               This is a localhost address — it won't reach this device from your

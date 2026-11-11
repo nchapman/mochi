@@ -44,7 +44,8 @@ button:disabled {
 }
 button:focus-visible,
 a:focus-visible,
-input:focus-visible {
+input:focus-visible,
+summary:focus-visible {
   outline: 3px solid #8ba86f;
   outline-offset: 4px;
 }
@@ -64,7 +65,7 @@ button {
   padding: 0 48px;
 }
 .site-header {
-  height: 100px;
+  height: 82px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -81,15 +82,6 @@ button {
 .wordmark-dot {
   color: #779260;
 }
-.header-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #85897d;
-  font-size: 12px;
-  letter-spacing: 0.15px;
-  margin-left: 36px;
-}
 .live-dot {
   display: inline-block;
   width: 6px;
@@ -98,35 +90,16 @@ button {
   border-radius: 50%;
   background: #8ba579;
 }
-.about-link {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  font-size: 12px;
-  color: #62695b;
-}
 .intro {
   text-align: center;
-  padding: 53px 0 37px;
-}
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 10px;
-  letter-spacing: 1.9px;
-  font-weight: 650;
-  color: #6d7b5f;
-  background: #edf0e5;
-  padding: 7px 11px;
-  border-radius: 20px;
+  padding: 32px 0;
 }
 h1 {
   font-size: clamp(40px, 5vw, 60px);
   letter-spacing: -2.8px;
   font-weight: 650;
   line-height: 1.1;
-  margin: 18px 0 17px;
+  margin: 0 0 14px;
 }
 .heading-period {
   color: #91a879;
@@ -157,11 +130,11 @@ h1 {
   flex-direction: column;
 }
 .device-card {
-  padding: 22px 25px 0;
+  padding: 22px 25px;
   background: #fffefa;
 }
 .send-card {
-  padding: 22px 25px 0;
+  padding: 22px 25px;
   background: #f0f2e9;
 }
 .card-label {
@@ -523,10 +496,6 @@ h1 {
   line-height: 1.7;
   margin: 10px 0 6px;
 }
-.qr-panel > span {
-  font-size: 9px;
-  color: #6f7864;
-}
 .qr-panel .qr-warning {
   padding-top: 10px;
   margin-top: 12px;
@@ -604,19 +573,6 @@ label {
   padding: 10px 13px;
   font-size: 11px;
 }
-.device-footer {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  color: #a2a794;
-  font-size: 9px;
-  padding: 18px 0;
-  margin-top: auto;
-  border-top: 1px solid #eceee4;
-}
-.device-card form {
-  margin-bottom: 24px;
-}
 .tiny-arrow {
   font-size: 20px;
   margin-left: auto;
@@ -631,7 +587,7 @@ label {
   flex-direction: column;
   justify-content: center;
   text-align: center;
-  min-height: 350px;
+  min-height: 300px;
   flex: 1;
   margin: 22px 0 0;
   padding: 20px 10px;
@@ -733,12 +689,6 @@ label {
   letter-spacing: -0.4px;
   margin: 3px 0 10px;
 }
-.drop-zone > p {
-  font-size: 12px;
-  line-height: 1.75;
-  color: #8d9581;
-  margin: 0 0 22px;
-}
 .choose-button {
   padding: 11px 20px;
   background: #536b42;
@@ -753,63 +703,46 @@ label {
 .file-limit > span {
   margin: 0 5px;
 }
-.send-footer {
+.sharing-notes {
+  margin: 24px 0 32px;
+}
+.privacy-note {
   display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 51px;
-  color: #929c83;
-  font-size: 10px;
-}
-.send-footer strong {
-  font-weight: 600;
-}
-.benefits {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 39px 34px 0;
-  gap: 30px;
+  align-items: center;
+  gap: 7px;
   text-align: center;
-}
-.benefit-icon {
-  color: #8b9b74;
-  height: 24px;
-}
-.benefits h3 {
-  font-weight: 550;
-  font-size: 12px;
-  margin: 9px 0 8px;
-}
-.benefits p {
+  color: #6f7864;
   font-size: 11px;
-  line-height: 1.8;
-  color: #929589;
+  line-height: 1.7;
   margin: 0;
 }
-.relay-note {
-  text-align: center;
-  font-size: 9px;
-  color: #a4a697;
-  margin: 25px 0 31px;
+.privacy-note svg {
+  flex-shrink: 0;
 }
-.site-footer {
-  border-top: 1px solid var(--line);
-  min-height: 70px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 10px;
-  color: #a0a293;
+.sharing-help {
+  max-width: 560px;
+  margin: 12px auto 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #626d58;
 }
-.footer-mochi {
-  color: #7c896e;
+.sharing-help summary {
+  width: fit-content;
+  min-height: 28px;
+  margin: 0 auto;
+  cursor: pointer;
+  color: var(--green);
 }
-.footer-star {
-  font-size: 16px;
-  margin-left: 7px;
-  color: #9eb183;
-  vertical-align: middle;
+.sharing-help ol {
+  padding-left: 22px;
+  margin: 12px 0;
+}
+.sharing-help li + li {
+  margin-top: 8px;
+}
+.sharing-help p {
+  margin: 12px 0 0;
 }
 .device-connection {
   display: flex;
@@ -817,8 +750,8 @@ label {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 390px;
-  padding: 30px 0;
+  min-height: 320px;
+  padding: 24px 0 8px;
   text-align: center;
 }
 .connection-status h2 {
@@ -831,11 +764,6 @@ label {
   font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.4px;
-}
-.connection-status p {
-  margin: 9px 0 0;
-  color: #6f7864;
-  font-size: 12px;
 }
 .connection-pair {
   position: relative;
@@ -936,11 +864,6 @@ label {
   letter-spacing: -0.5px;
   font-weight: 600;
   margin: 10px 0;
-}
-.paired-panel p {
-  font-size: 12px;
-  color: #8b947e;
-  margin: 0 0 13px;
 }
 .connection-detail {
   display: flex;
@@ -1085,8 +1008,7 @@ label {
   min-height: 0;
   padding: 16px 10px;
 }
-.has-transfers .floating-file,
-.has-transfers .drop-zone > p {
+.has-transfers .floating-file {
   display: none;
 }
 .has-transfers .drop-zone h2 {
@@ -1185,28 +1107,16 @@ label {
 }
 @media (min-width: 1400px) {
   .intro {
-    padding-top: 65px;
-    padding-bottom: 44px;
+    padding-top: 40px;
+    padding-bottom: 36px;
   }
   .site-header {
-    height: 110px;
-  }
-  .drop-zone {
-    min-height: 365px;
-  }
-  .benefits {
-    padding-top: 46px;
-  }
-  .relay-note {
-    margin-bottom: 40px;
+    height: 90px;
   }
 }
 @media (max-width: 900px) {
   .app-shell {
     padding: 0 24px;
-  }
-  .header-note {
-    display: none;
   }
   .drop-workspace {
     gap: 14px;
@@ -1214,7 +1124,7 @@ label {
   }
   .device-card,
   .send-card {
-    padding: 18px 18px 0;
+    padding: 18px;
   }
   .own-code code {
     font-size: 20px;
@@ -1233,29 +1143,19 @@ label {
   .file-limit {
     font-size: 8px;
   }
-  .device-footer {
-    font-size: 8px;
-  }
-  .benefits {
-    padding-left: 10px;
-    padding-right: 10px;
-  }
 }
 @media (max-width: 650px) {
   .app-shell {
     padding: 0 20px;
   }
   .site-header {
-    height: 77px;
+    height: 68px;
   }
   .wordmark {
     font-size: 28px;
   }
-  .about-link {
-    font-size: 11px;
-  }
   .intro {
-    padding: 35px 0 30px;
+    padding: 28px 0;
   }
   h1 {
     font-size: 43px;
@@ -1265,9 +1165,6 @@ label {
     font-size: 12px;
     line-height: 1.8;
   }
-  .eyebrow {
-    font-size: 8px;
-  }
   .drop-workspace {
     grid-template-columns: 1fr;
     gap: 16px;
@@ -1276,7 +1173,7 @@ label {
   }
   .device-card,
   .send-card {
-    padding: 20px 22px 0;
+    padding: 20px 22px;
   }
   .device-identity {
     margin: 22px 0;
@@ -1292,55 +1189,8 @@ label {
   .card-label {
     font-size: 9px;
   }
-  .device-footer {
-    font-size: 9px;
-    justify-content: center;
-  }
   .drop-zone {
-    min-height: 310px;
-  }
-  .benefits {
-    gap: 22px;
-    grid-template-columns: 1fr;
-    padding: 35px 0 0;
-  }
-  .benefits > div {
-    display: grid;
-    grid-template-columns: 35px 1fr;
-    column-gap: 12px;
-    text-align: left;
-    max-width: 270px;
-    width: 100%;
-    margin: auto;
-  }
-  .benefit-icon {
-    grid-row: span 2;
-    align-self: center;
-    justify-self: center;
-  }
-  .benefits h3 {
-    margin: 0 0 4px;
-    font-size: 12px;
-  }
-  .benefits p {
-    font-size: 11px;
-  }
-  .benefits br {
-    display: none;
-  }
-  .site-footer {
-    padding: 19px 0;
-    gap: 13px;
-    flex-direction: column;
-    text-align: center;
-    min-height: 80px;
-    font-size: 9px;
-  }
-  .relay-note {
-    font-size: 9px;
-    line-height: 1.7;
-    margin: 25px auto;
-    max-width: 300px;
+    min-height: 260px;
   }
   .notice {
     font-size: 11px;
@@ -1350,8 +1200,8 @@ label {
     min-height: 220px;
   }
   .device-connection {
-    min-height: 335px;
-    padding: 28px 0;
+    min-height: 290px;
+    padding: 24px 0 4px;
   }
   .connection-device h3 {
     font-size: 20px;
@@ -1371,14 +1221,7 @@ label {
 .code-hint,
 .identity-text p,
 .code-label span:last-child,
-.drop-zone > p,
 .file-limit,
-.device-footer,
-.send-footer,
-.benefits p,
-.relay-note,
-.site-footer,
-.header-note,
 .file-details span {
   color: #6f7864;
 }
