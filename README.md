@@ -142,13 +142,15 @@ These process-local token buckets allow short bursts and refill continuously. Th
 
 ```sh
 mise run lint                   # TypeScript type checking and compiler lint rules
-mise run check                  # Formatting, TS lint/build, JS tests, Rust fmt/clippy/tests
+mise run check                  # Formatting, TS build, JS/Python tests, Rust fmt/clippy/tests
 mise exec -- npx playwright install chromium webkit
 # Install coturn for browser tests: brew install coturn (macOS), apt install coturn (Debian/Ubuntu).
 mise run e2e                    # Real Chromium and WebKit file transfers
 mise exec -- npm run format     # Format frontend/docs and Rust
 mise run build                  # Release binary with embedded UI
 ```
+
+Python 3.10+ is required for the host traffic-control tests included in `check`. They use only the standard library; `npm run test:traffic` runs them independently. Linux kernel smoke tests for the deployment controls are documented in [the deployment guide](docs/deployment.md).
 
 `tsconfig.json` is the source of truth for TypeScript linting across the app, unit tests, browser tests, and tool configs. `mise run lint` (or `npm run lint`) runs the compiler without emitting files: strict type checks, unused locals/parameters, missing returns, switch fallthrough, explicit overrides, and Vite-compatible module checks. Builds run the same lint command, so `mise run check` includes it too. Prettier handles formatting separately; no additional JavaScript linting framework is needed.
 

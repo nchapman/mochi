@@ -79,6 +79,12 @@ services:
     volumes:
       - ./deploy/turnserver.conf:/etc/mochi/turnserver.conf:ro
       - ./deploy/turn-entrypoint.sh:/etc/mochi/turn-entrypoint.sh:ro
+      - type: bind
+        source: /run/mochi-traffic/ready
+        target: /run/mochi-traffic/ready
+        read_only: true
+        bind:
+          create_host_path: false
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m,mode=1777

@@ -28,6 +28,21 @@ if [ "${#TURN_SECRET}" -ne 64 ]; then
   exit 1
 fi
 
+# Refuse the unreserved bandwidth profile without the host guard's setup marker.
+# The kernel's expiring lease remains authoritative after startup.
+guard=/run/mochi-traffic/ready
+if ! grep -Fqx "turn_ipv4=$TURN_RELAY_IP" "$guard"; then
+  echo 'Install the matching Linux host traffic guard before starting coturn' >&2
+  exit 1
+fi
+for key in min-port max-port; do
+  value=$(awk -F= -v key="$key" '$1 == key {print $2}' /etc/mochi/turnserver.conf)
+  if [ -z "$value" ] || ! grep -Fqx "$key=$value" "$guard"; then
+    echo 'Host traffic guard and coturn relay port ranges must match' >&2
+    exit 1
+  fi
+done
+
 umask 077
 # Keep the secret out of the process arguments and read-only image. /tmp is tmpfs.
 cp /etc/mochi/turnserver.conf /tmp/turnserver.conf

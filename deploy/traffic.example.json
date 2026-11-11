@@ -1,0 +1,10 @@
+{
+  "interface": "eth0",
+  "turn_ipv4": "REPLACE_WITH_TURN_RELAY_IPV4",
+  "unmetered_ipv4": ["10.10.0.0/16", "169.254.0.0/16"],
+  "relay_min_port": 49160,
+  "relay_max_port": 49259,
+  "rate_mbit": 1000,
+  "warning_gib": 4500,
+  "cutoff_gib": 5500
+}

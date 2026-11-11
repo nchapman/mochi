@@ -1,0 +1,28 @@
+[Unit]
+Description=Mochi aggregate shaper and closed-by-default TURN guard
+Wants=network-online.target
+After=network-online.target ufw.service
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 /opt/mochi/deploy/traffic.py setup
+StateDirectory=mochi-traffic
+StateDirectoryMode=0700
+RuntimeDirectory=mochi-traffic
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=CAP_NET_ADMIN
+ReadWritePaths=/var/lib/mochi-traffic /run/mochi-traffic
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target
