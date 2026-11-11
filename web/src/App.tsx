@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
-  ArrowDown,
-  ArrowDownToLine,
   ArrowRight,
   Check,
   ChevronRight,
   Copy,
-  File,
   Heart,
   Link2,
   LoaderCircle,
@@ -17,12 +14,11 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
-  X,
 } from "lucide-react";
-import { formatBytes, formatCode } from "./protocol";
+import { formatCode } from "./protocol";
 import { useDrop } from "./useDrop";
 import { PairingQr } from "./PairingQr";
-import type { Transfer } from "./transfer";
+import { TransferCard } from "./TransferCard";
 
 function Mochi({
   small = false,
@@ -129,90 +125,6 @@ function DeviceConnection({
   );
 }
 
-function TransferCard({
-  transfer,
-  incoming,
-  accept,
-  decline,
-  cancel,
-  replacesDownload = false,
-}: {
-  transfer: Transfer;
-  incoming: boolean;
-  accept: () => void;
-  decline: () => void;
-  cancel: () => void;
-  replacesDownload?: boolean;
-}) {
-  const t = transfer;
-  return (
-    <div className={`transfer-card ${t.status === "ready" ? "complete" : ""}`}>
-      <div className="file-icon">
-        <File size={21} />
-      </div>
-      <div className="file-details">
-        <strong title={t.name}>{t.name}</strong>
-        <span>
-          {formatBytes(t.size)} <span className="dot-separator">·</span>{" "}
-          {t.status === "offered"
-            ? incoming
-              ? "Wants to hop over"
-              : "Waiting for your friend…"
-            : t.status === "ready"
-              ? incoming
-                ? "Ready to save"
-                : "Delivered. Happy little landing!"
-              : t.status === "transferring"
-                ? `${incoming ? "Receiving" : "Sending"} · ${Math.round(t.progress * 100)}%`
-                : t.status === "declined"
-                  ? "Not this time — file declined"
-                  : "Transfer cancelled"}
-        </span>
-      </div>
-      {t.status === "ready" && <Check className="success-icon" size={20} />}
-      {(t.status === "transferring" ||
-        (!incoming && t.status === "offered")) && (
-        <button
-          className="icon-button"
-          aria-label="Cancel transfer"
-          onClick={cancel}
-        >
-          <X size={17} />
-        </button>
-      )}
-      {t.status === "transferring" && (
-        <progress
-          value={t.progress}
-          max={1}
-          aria-label={`${incoming ? "Receiving" : "Sending"} ${t.name}`}
-        />
-      )}
-      {incoming && t.status === "offered" && replacesDownload && (
-        <p className="replacement-warning">
-          Save your previous file first. Accepting this file replaces its
-          download.
-        </p>
-      )}
-      {incoming && t.status === "offered" && (
-        <div className="transfer-actions">
-          <button className="button secondary compact" onClick={decline}>
-            No thanks
-          </button>
-          <button className="button compact" onClick={accept}>
-            <ArrowDown size={16} />{" "}
-            {replacesDownload ? "Accept & replace" : "Accept file"}
-          </button>
-        </div>
-      )}
-      {incoming && t.status === "ready" && t.url && (
-        <a className="button download" href={t.url} download={t.name}>
-          <ArrowDownToLine size={17} /> Download file
-        </a>
-      )}
-    </div>
-  );
-}
-
 export default function App() {
   const drop = useDrop();
   const [code, setCode] = useState("");
@@ -250,8 +162,8 @@ export default function App() {
     event.preventDefault();
     dragDepth.current = 0;
     setDragging(false);
-    const file = event.dataTransfer.files[0];
-    if (file && paired && !sending) drop.offer(file);
+    const files = Array.from(event.dataTransfer.files);
+    if (files.length && paired && !sending) drop.offer(files);
   };
   const copy = async () => {
     if (!drop.identity) return;
@@ -439,7 +351,9 @@ export default function App() {
             </div>
           </div>
 
-          <div className={`send-card ${paired ? "is-connected" : ""}`}>
+          <div
+            className={`send-card ${paired ? "is-connected" : ""} ${drop.transfers.incoming || drop.transfers.outgoing || drop.transfers.completed ? "has-transfers" : ""}`}
+          >
             <div className="card-label">
               <span className="step">02</span> MAKE THE LITTLE LEAP{" "}
               <span className="tiny-arrow" aria-hidden="true">
@@ -488,7 +402,7 @@ export default function App() {
               <p>
                 {paired ? (
                   <>
-                    Drop a file here and let it hop over.
+                    Drop a few files here and let them hop over.
                     <br /> Your friend gets the final say.
                   </>
                 ) : (
@@ -503,29 +417,31 @@ export default function App() {
                 disabled={!paired || sending}
                 onClick={() => fileInput.current?.click()}
               >
-                <Plus size={18} /> Choose a file
+                <Plus size={18} /> Choose files
               </button>
               <input
                 ref={fileInput}
                 type="file"
-                aria-label="Choose a file to send"
+                multiple
+                aria-label="Choose files to send"
                 className="visually-hidden"
                 disabled={!paired || sending}
                 onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) drop.offer(file);
+                  const files = Array.from(e.target.files ?? []);
+                  if (files.length) drop.offer(files);
                   e.target.value = "";
                 }}
               />
               <span className="file-limit">
-                Any file type <span>·</span> Up to 100 MB <span>·</span> One at
-                a time
+                Any file type <span>·</span> Up to 20 files <span>·</span> 100
+                MB total
               </span>
             </div>
             <div className="transfer-list" aria-live="polite">
               {drop.transfers.completed && (
                 <TransferCard
                   transfer={drop.transfers.completed}
+                  peer={drop.peer}
                   incoming
                   accept={drop.accept}
                   decline={drop.decline}
@@ -535,6 +451,7 @@ export default function App() {
               {drop.transfers.incoming && (
                 <TransferCard
                   transfer={drop.transfers.incoming}
+                  peer={drop.peer}
                   incoming
                   replacesDownload={!!drop.transfers.completed}
                   accept={drop.accept}
@@ -545,6 +462,7 @@ export default function App() {
               {drop.transfers.outgoing && (
                 <TransferCard
                   transfer={drop.transfers.outgoing}
+                  peer={drop.peer}
                   incoming={false}
                   accept={drop.accept}
                   decline={drop.decline}

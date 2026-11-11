@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   HIGH_WATER,
-  MAX_FILE_SIZE,
+  MAX_TOTAL_SIZE,
+  MAX_FILES,
   formatBytes,
   formatCode,
   normalizeCode,
@@ -11,23 +12,22 @@ import {
 } from "./protocol";
 
 describe("transfer boundary validation", () => {
-  const offer = {
-    type: "offer",
-    id: "a-1",
-    name: "hello.txt",
-    size: 12,
-    mime: "text/plain",
-  };
+  const file = { name: "hello.txt", size: 12, mime: "text/plain" };
+  const offer = { type: "offer_files", id: "a-1", files: [file] };
   it("accepts a normal file and an empty file", () => {
     expect(parseControl(JSON.stringify(offer))).toEqual(offer);
-    expect(parseControl(JSON.stringify({ ...offer, size: 0 }))).toMatchObject({
-      size: 0,
+    expect(
+      parseControl(JSON.stringify({ ...offer, files: [{ ...file, size: 0 }] })),
+    ).toMatchObject({
+      files: [{ ...file, size: 0 }],
     });
   });
-  it.each([-1, 1.5, MAX_FILE_SIZE + 1, Number.MAX_SAFE_INTEGER, "12", null])(
+  it.each([-1, 1.5, MAX_TOTAL_SIZE + 1, Number.MAX_SAFE_INTEGER, "12", null])(
     "rejects invalid file sizes: %s",
     (size) => {
-      expect(() => parseControl(JSON.stringify({ ...offer, size }))).toThrow();
+      expect(() =>
+        parseControl(JSON.stringify({ ...offer, files: [{ ...file, size }] })),
+      ).toThrow();
     },
   );
   it.each([
@@ -35,13 +35,42 @@ describe("transfer boundary validation", () => {
     [],
     { type: "wat", id: "a" },
     { ...offer, id: "../bad" },
-    { ...offer, name: "" },
-    { ...offer, mime: null },
+    { ...offer, files: [{ ...file, name: "" }] },
+    { ...offer, files: [{ ...file, mime: null }] },
+    { ...offer, files: [] },
+    { ...offer, files: [null] },
+    { ...offer, files: Array(MAX_FILES + 1).fill(file) },
   ])("rejects malformed metadata: %s", (message) => {
     expect(() => parseControl(JSON.stringify(message))).toThrow();
   });
   it("bounds control-message memory", () =>
-    expect(() => parseControl(" ".repeat(4097))).toThrow("oversized"));
+    expect(() => parseControl(" ".repeat(16 * 1024 + 1))).toThrow("oversized"));
+  it("bounds the entire stack, not just individual files", () => {
+    expect(() =>
+      parseControl(
+        JSON.stringify({
+          ...offer,
+          files: [
+            { ...file, size: MAX_TOTAL_SIZE },
+            { ...file, size: 1 },
+          ],
+        }),
+      ),
+    ).toThrow("100 MB in total");
+    expect(
+      parseControl(
+        JSON.stringify({
+          ...offer,
+          files: Array(MAX_FILES).fill({ ...file, size: 0 }),
+        }),
+      ),
+    ).toMatchObject({ files: expect.arrayContaining([{ ...file, size: 0 }]) });
+  });
+  it("asks older clients to refresh rather than misinterpreting their data", () => {
+    expect(() =>
+      parseControl(JSON.stringify({ type: "offer", id: "old", ...file })),
+    ).toThrow("Refresh both pages");
+  });
   it("makes received filenames safe without rendering them", () => {
     expect(safeFilename("../../hello\u0000.txt")).toBe(".._.._hello_.txt");
     expect(safeFilename("..")).toBe("file");

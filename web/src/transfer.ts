@@ -1,21 +1,24 @@
 import {
   CHUNK_SIZE,
   HIGH_WATER,
-  MAX_FILE_SIZE,
   parseControl,
   safeFilename,
+  validateFiles,
   waitForBuffer,
   type Control,
+  type FileDetails,
   type Offer,
 } from "./protocol";
 
+export type TransferFile = FileDetails & { url?: string; blob?: Blob };
 export type Transfer = {
   id: string;
   name: string;
   size: number;
+  files: TransferFile[];
+  fileIndex: number;
   progress: number;
   status: "offered" | "transferring" | "ready" | "declined" | "cancelled";
-  url?: string;
 };
 export type Transfers = {
   incoming?: Transfer;
@@ -25,11 +28,28 @@ export type Transfers = {
 const active = (t?: Transfer) =>
   t?.status === "offered" || t?.status === "transferring";
 
+function offeredTransfer(offer: Offer): Transfer {
+  return {
+    id: offer.id,
+    name:
+      offer.files.length === 1
+        ? offer.files[0].name
+        : `${offer.files.length} files`,
+    files: offer.files,
+    size: offer.files.reduce((sum, file) => sum + file.size, 0),
+    fileIndex: 0,
+    progress: 0,
+    status: "offered",
+  };
+}
+
 export class FileTransfer {
   private state: Transfers = {};
-  private file?: File;
-  private chunks: ArrayBuffer[] = [];
+  private files?: File[];
+  private chunks: ArrayBuffer[][] = [];
   private received = 0;
+  private receiveIndex = 0;
+  private fileReceived = 0;
   private abort?: AbortController;
   private disposed = false;
   private incomingActivity = Date.now();
@@ -64,9 +84,8 @@ export class FileTransfer {
         if (
           active(t) &&
           now - last > (t?.status === "offered" ? 300_000 : 60_000)
-        ) {
+        )
           this.cancel(direction);
-        }
       }
     }, 5000);
   }
@@ -80,37 +99,39 @@ export class FileTransfer {
     this.channel.send(JSON.stringify(message));
   }
 
-  offer(file: File) {
+  offer(files: File[]) {
     if (active(this.state.outgoing))
       throw new Error("Finish your current send first.");
-    if (file.size > MAX_FILE_SIZE)
-      throw new Error("Keep it little: files can be up to 100 MB.");
     const offer: Offer = {
-      type: "offer",
+      type: "offer_files",
       id: crypto.randomUUID(),
-      name: safeFilename(file.name),
-      size: file.size,
-      mime: file.type.slice(0, 255),
+      files: validateFiles(
+        files.map((file) => ({
+          name: safeFilename(file.name),
+          size: file.size,
+          mime: file.type.slice(0, 255),
+        })),
+      ),
     };
     this.send(offer);
-    this.file = file;
+    this.files = [...files];
     this.outgoingActivity = Date.now();
-    this.state.outgoing = { ...offer, progress: 0, status: "offered" };
+    this.state.outgoing = offeredTransfer(offer);
     this.emit();
   }
 
   accept() {
     const incoming = this.state.incoming;
     if (!incoming || incoming.status !== "offered") return;
-    // Acceptance is the receiver's explicit consent to replace the last download.
-    if (this.state.completed?.url)
-      URL.revokeObjectURL(this.state.completed.url);
-    this.state.completed = undefined;
-    this.chunks = [];
+    this.send({ type: "accept", id: incoming.id });
+    // Receive & replace is explicit consent to discard the previous saved-in-tab drop.
+    this.clearCompleted();
+    this.chunks = incoming.files.map(() => []);
     this.received = 0;
+    this.receiveIndex = 0;
+    this.fileReceived = 0;
     this.incomingActivity = Date.now();
     this.state.incoming = { ...incoming, status: "transferring" };
-    this.send({ type: "accept", id: incoming.id });
     this.emit();
   }
 
@@ -134,7 +155,7 @@ export class FileTransfer {
     if (!t) return;
     if (direction === "outgoing") {
       this.abort?.abort();
-      this.file = undefined;
+      this.files = undefined;
     } else {
       this.chunks = [];
       this.received = 0;
@@ -144,13 +165,13 @@ export class FileTransfer {
   }
 
   private control(message: Control) {
-    if (message.type === "offer") {
+    if (message.type === "offer_files") {
       if (active(this.state.incoming)) {
         this.send({ type: "decline", id: message.id });
         return;
       }
       this.incomingActivity = Date.now();
-      this.state.incoming = { ...message, progress: 0, status: "offered" };
+      this.state.incoming = offeredTransfer(message);
       this.emit();
       return;
     }
@@ -160,14 +181,14 @@ export class FileTransfer {
       message.type === "accept" &&
       outgoing?.id === message.id &&
       outgoing.status === "offered" &&
-      this.file
+      this.files
     ) {
-      const file = this.file;
+      const files = this.files;
       this.abort = new AbortController();
       this.state.outgoing = { ...outgoing, status: "transferring" };
       this.outgoingActivity = Date.now();
       this.emit();
-      void this.sendFile(file, message.id, this.abort.signal).catch(
+      void this.sendFiles(files, message.id, this.abort.signal).catch(
         (error: unknown) => {
           if (
             !this.disposed &&
@@ -178,7 +199,7 @@ export class FileTransfer {
             this.fail(
               error instanceof Error
                 ? error.message
-                : "Could not send the file.",
+                : "Could not send the files.",
             );
           }
         },
@@ -188,7 +209,7 @@ export class FileTransfer {
       outgoing?.id === message.id &&
       outgoing.status === "offered"
     ) {
-      this.file = undefined;
+      this.files = undefined;
       this.state.outgoing = { ...outgoing, status: "declined" };
       this.emit();
     } else if (message.type === "cancel") {
@@ -202,15 +223,27 @@ export class FileTransfer {
       incoming.status === "transferring"
     ) {
       if (this.received !== incoming.size)
-        throw new Error("The file arrived incomplete. Please send it again.");
-      // Download, never render untrusted content or use the sender's MIME type.
-      const blob = new Blob(this.chunks, { type: "application/octet-stream" });
+        throw new Error("The drop arrived incomplete. Please send it again.");
+      const files: TransferFile[] = [];
+      try {
+        for (const [index, file] of incoming.files.entries()) {
+          // Never render received content or trust its claimed MIME type.
+          const blob = new Blob(this.chunks[index], {
+            type: "application/octet-stream",
+          });
+          files.push({ ...file, blob, url: URL.createObjectURL(blob) });
+        }
+      } catch (error) {
+        for (const file of files) if (file.url) URL.revokeObjectURL(file.url);
+        throw error;
+      }
       this.chunks = [];
       this.state.completed = {
         ...incoming,
+        files,
+        fileIndex: files.length,
         progress: 1,
         status: "ready",
-        url: URL.createObjectURL(blob),
       };
       this.state.incoming = undefined;
       this.send({ type: "received", id: message.id });
@@ -221,7 +254,7 @@ export class FileTransfer {
       outgoing.status === "transferring" &&
       outgoing.progress === 1
     ) {
-      this.file = undefined;
+      this.files = undefined;
       this.state.outgoing = { ...outgoing, status: "ready" };
       this.emit();
     }
@@ -229,49 +262,83 @@ export class FileTransfer {
 
   private binary(chunk: ArrayBuffer) {
     const incoming = this.state.incoming;
-    // Data queued before a cancellation may still arrive on the ordered channel.
+    // Cancellation cannot retract packets already queued on the ordered channel.
     if (incoming?.status === "cancelled") return;
+    if (!incoming || incoming.status !== "transferring")
+      throw new Error("Unexpected file data. The transfer was stopped.");
+    // Files travel in manifest order. Empty files consume no binary messages.
+    while (
+      this.receiveIndex < incoming.files.length &&
+      this.fileReceived === incoming.files[this.receiveIndex].size
+    ) {
+      this.receiveIndex++;
+      this.fileReceived = 0;
+    }
+    const file = incoming.files[this.receiveIndex];
     if (
-      !incoming ||
-      incoming.status !== "transferring" ||
-      chunk.byteLength !==
-        Math.min(CHUNK_SIZE, incoming.size - this.received) ||
-      chunk.byteLength === 0
+      !file ||
+      chunk.byteLength === 0 ||
+      chunk.byteLength !== Math.min(CHUNK_SIZE, file.size - this.fileReceived)
     ) {
       throw new Error("Unexpected file data. The transfer was stopped.");
     }
-    this.chunks.push(chunk);
+    this.chunks[this.receiveIndex].push(chunk);
     this.received += chunk.byteLength;
+    this.fileReceived += chunk.byteLength;
     this.incomingActivity = Date.now();
     const progress = this.received / Math.max(1, incoming.size);
-    if (progress - incoming.progress >= 0.01 || progress === 1) {
-      this.state.incoming = { ...incoming, progress };
+    if (
+      progress - incoming.progress >= 0.01 ||
+      progress === 1 ||
+      incoming.fileIndex !== this.receiveIndex
+    ) {
+      this.state.incoming = {
+        ...incoming,
+        progress,
+        fileIndex: this.receiveIndex,
+      };
       this.emit();
     }
   }
 
-  private async sendFile(file: File, id: string, signal: AbortSignal) {
-    for (let offset = 0; offset < file.size; offset += CHUNK_SIZE) {
-      await waitForBuffer(this.channel, signal);
-      const chunk = await file.slice(offset, offset + CHUNK_SIZE).arrayBuffer();
+  private async sendFiles(files: File[], id: string, signal: AbortSignal) {
+    let sent = 0;
+    for (const [index, file] of files.entries()) {
       if (signal.aborted) return;
-      this.channel.send(chunk);
-      this.outgoingActivity = Date.now();
-      const outgoing = this.state.outgoing!;
-      const progress = Math.min(
-        1,
-        (offset + chunk.byteLength) / Math.max(1, file.size),
-      );
-      if (progress - outgoing.progress >= 0.01 || progress === 1) {
-        this.state.outgoing = { ...outgoing, progress };
-        this.emit();
+      this.state.outgoing = { ...this.state.outgoing!, fileIndex: index };
+      this.emit();
+      for (let offset = 0; offset < file.size; offset += CHUNK_SIZE) {
+        await waitForBuffer(this.channel, signal);
+        const chunk = await file
+          .slice(offset, offset + CHUNK_SIZE)
+          .arrayBuffer();
+        if (signal.aborted) return;
+        this.channel.send(chunk);
+        sent += chunk.byteLength;
+        this.outgoingActivity = Date.now();
+        const outgoing: Transfer = this.state.outgoing!;
+        const progress = sent / Math.max(1, outgoing.size);
+        if (progress - outgoing.progress >= 0.01 || progress === 1) {
+          this.state.outgoing = { ...outgoing, progress };
+          this.emit();
+        }
       }
     }
     if (signal.aborted) return;
-    this.state.outgoing = { ...this.state.outgoing!, progress: 1 };
+    this.state.outgoing = {
+      ...this.state.outgoing!,
+      fileIndex: files.length,
+      progress: 1,
+    };
     this.outgoingActivity = Date.now();
     this.send({ type: "end", id });
     this.emit();
+  }
+
+  private clearCompleted() {
+    for (const file of this.state.completed?.files ?? [])
+      if (file.url) URL.revokeObjectURL(file.url);
+    this.state.completed = undefined;
   }
 
   disconnect() {
@@ -287,9 +354,8 @@ export class FileTransfer {
     clearInterval(this.timer);
     this.abort?.abort();
     this.channel.onmessage = null;
-    this.file = undefined;
+    this.files = undefined;
     this.chunks = [];
-    if (this.state.completed?.url)
-      URL.revokeObjectURL(this.state.completed.url);
+    this.clearCompleted();
   }
 }

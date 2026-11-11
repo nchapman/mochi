@@ -1,20 +1,48 @@
-export const MAX_FILE_SIZE = 100 * 1024 * 1024;
+export const MAX_TOTAL_SIZE = 100 * 1024 * 1024;
+export const MAX_FILES = 20;
 export const CHUNK_SIZE = 16 * 1024;
 export const HIGH_WATER = 1024 * 1024;
 
+export type FileDetails = { name: string; size: number; mime: string };
 export type Offer = {
-  type: "offer";
+  type: "offer_files";
   id: string;
-  name: string;
-  size: number;
-  mime: string;
+  files: FileDetails[];
 };
+
+export function validateFiles(files: unknown): FileDetails[] {
+  if (!Array.isArray(files) || files.length === 0 || files.length > MAX_FILES)
+    throw new Error(`Choose between 1 and ${MAX_FILES} files per drop.`);
+  let total = 0;
+  return files.map((file: unknown) => {
+    if (!file || typeof file !== "object")
+      throw new Error("Invalid file details.");
+    const f = file as Record<string, unknown>;
+    if (
+      typeof f.name !== "string" ||
+      f.name.length < 1 ||
+      f.name.length > 255 ||
+      typeof f.size !== "number" ||
+      !Number.isSafeInteger(f.size) ||
+      f.size < 0 ||
+      typeof f.mime !== "string" ||
+      f.mime.length > 255
+    )
+      throw new Error("Invalid file details.");
+    total += f.size;
+    if (total > MAX_TOTAL_SIZE)
+      throw new Error(
+        "Keep it little: each drop can be up to 100 MB in total.",
+      );
+    return { name: safeFilename(f.name), size: f.size, mime: f.mime };
+  });
+}
 export type Control =
   | Offer
   | { type: "accept" | "decline" | "cancel" | "end" | "received"; id: string };
 
 export function parseControl(text: string): Control {
-  if (text.length > 4096)
+  if (text.length > 16 * 1024)
     throw new Error("The other device sent an oversized message.");
   const value: unknown = JSON.parse(text);
   if (!value || typeof value !== "object")
@@ -22,26 +50,12 @@ export function parseControl(text: string): Control {
   const v = value as Record<string, unknown>;
   if (typeof v.id !== "string" || !/^[\w-]{1,64}$/.test(v.id))
     throw new Error("Invalid transfer ID.");
-  if (v.type === "offer") {
-    if (
-      typeof v.name !== "string" ||
-      v.name.length < 1 ||
-      v.name.length > 255 ||
-      typeof v.size !== "number" ||
-      !Number.isSafeInteger(v.size) ||
-      v.size < 0 ||
-      v.size > MAX_FILE_SIZE ||
-      typeof v.mime !== "string" ||
-      v.mime.length > 255
-    )
-      throw new Error("This file is too large or has invalid details.");
-    return {
-      type: "offer",
-      id: v.id,
-      name: safeFilename(v.name),
-      size: v.size,
-      mime: v.mime,
-    };
+  if (v.type === "offer")
+    throw new Error(
+      "This device is using an older Mochi. Refresh both pages to share files.",
+    );
+  if (v.type === "offer_files") {
+    return { type: "offer_files", id: v.id, files: validateFiles(v.files) };
   }
   if (
     v.type === "accept" ||

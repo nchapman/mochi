@@ -141,7 +141,7 @@ test("both devices stay prominent while connecting and at narrow widths", async 
         .getByRole("heading"),
     ).toBeVisible();
     await expect(
-      guest.getByRole("button", { name: "Choose a file", exact: true }),
+      guest.getByRole("button", { name: "Choose files", exact: true }),
     ).toBeDisabled();
     await guest.evaluate(() =>
       (window as Window & { resumeOffer?: () => void }).resumeOffer!(),
@@ -169,7 +169,7 @@ test("both devices stay prominent while connecting and at narrow widths", async 
     await guest.getByRole("button", { name: "Start a new drop" }).click();
     await expect(connection).toHaveCount(0);
     await expect(
-      guest.getByRole("button", { name: "Choose a file", exact: true }),
+      guest.getByRole("button", { name: "Choose files", exact: true }),
     ).toBeDisabled();
   } finally {
     await a.close();

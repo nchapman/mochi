@@ -5,7 +5,8 @@ A little file drop. A Rust server, an embedded React app, and a direct WebRTC co
 - Cute, randomly assigned device names.
 - A 10-character, single-use pairing code, or scan a QR to connect automatically. No accounts or file uploads.
 - A clear two-device connection view with both cute names and avatars.
-- Pick or drop a file; the other device accepts, receives, and downloads it.
+- Select or drop up to 20 files as a stack. Review, **Receive files**, then save individually or **Download all (.zip)**.
+- Receiving never starts a download automatically; the file list and total size make each step explicit.
 - Encrypted, reliable, ordered WebRTC data channels with progress, backpressure, cancellation, and receiver consent.
 - Direct connections preferred; optional UDP TURN built into the same executable.
 - React + TypeScript + Vite, compiled into the Rust binary. No Node process or separate static files needed in production.
@@ -54,7 +55,7 @@ drop.example.com {
 
 Open the HTTPS URL on both devices. Enter either device's code on the other, or expand **Or scan to connect** and scan it with your phone's camera. The QR uses the current app address with a `#join=…` fragment, connects automatically, and is removed from the receiving browser's URL/history entry. The code never enters the HTTP URL or a QR-generation service; QR images are generated locally. The QR shares the manual code's expiry and single-use behavior. A localhost URL will not work from another device, so use the shared HTTPS address.
 
-Once connected, both names and avatars appear together with a **Connected** status. Either device can send files. Keep both pages open and awake until the receiver has saved their download. For local HTTPS, both devices must trust the certificate.
+Once connected, both names and avatars appear together with a **Connected** status. Either device can send files. **Choose files** (or drop them onto the page) sends a stack for the other device to review. **Receive files** starts the transfer; the receiver then saves individual files or downloads one ZIP. Keep both pages open and awake until the receiver has saved their downloads. For local HTTPS, both devices must trust the certificate.
 
 `--origin` is the exact browser origin, with no trailing slash. Without it, the server requires the WebSocket Origin authority to match Host. `--trusted-proxy` opts exact TCP-peer IPs into `X-Forwarded-For` processing (repeat the flag or comma-separate IPs). Configure your proxy to set/append the real client address. Mochi walks the chain right-to-left and stops at the first untrusted hop; missing/malformed forwarding headers from a trusted proxy are rejected. Never trust a public/shared IP indiscriminately. Without this setting, forwarding headers are ignored and users behind a proxy share its connection/guess limits. Keep edge rate limiting for a larger deployment.
 
@@ -95,7 +96,7 @@ UDP-blocked networks may still fail. TURN over TCP/TLS, external TURN configurat
 
 - Codes contain **50 random bits**: ten characters from a 32-character, non-ambiguous alphabet. Separators and case are ignored. They expire after 10 minutes and both codes are consumed atomically when paired.
 - Treat a code as a temporary bearer secret. Share it privately. Device names are friendly labels, not verified identities.
-- A device can only signal its paired partner. The receiver must explicitly accept each file before bytes are sent.
+- A device can only signal its paired partner. The receiver must explicitly accept the offered stack before any file bytes are sent. Acceptance is all-or-nothing; individual files can be saved separately after receipt.
 - Guessing is limited to 10 attempts per IP per minute, across reconnects. At most 32 live sessions per IP and 2,048 total connections; bounded signaling queues, frame sizes, message rates, heartbeat deadlines, and code expiry protect server resources.
 - File content travels over DTLS-encrypted WebRTC, never through the HTTP/WebSocket service. TURN forwards encrypted packets when needed. The signaling server is trusted to deliver the app and exchange the correct peer fingerprints; there is no independent verification against a malicious server.
 - The server does not persist files, pairing codes, or device identities. Pairing/session state lives in RAM. Network addresses and signaling metadata are visible to the server. A peer can learn network addresses through ICE.
@@ -104,9 +105,11 @@ UDP-blocked networks may still fail. TURN over TCP/TLS, external TURN configurat
 
 ## Intentional first-version limits
 
-- **100 MiB per file**, one outgoing and one incoming transfer at a time. The UI calls this 100 MB. Received files are assembled in browser memory, so peak memory use can exceed the file size. This is not a streaming-to-disk implementation.
-- One completed download is retained alongside the next offer. An offer or refusal never removes it. Download it before explicitly choosing **Accept & replace** for the next file, or starting a new drop. Completed downloads survive a peer disconnect, but not a refresh/closed tab.
-- No resumable transfers, directory transfers, multi-file queues, background mobile transfers, automatic nearby discovery, or cross-network availability guarantee.
+- **Up to 20 files and 100 MiB total per drop**, with one outgoing and one incoming drop at a time. The UI calls this 100 MB. Received files are assembled in browser memory. Preparing a ZIP uses additional memory, so peak memory can be several times the drop size. This is not a streaming-to-disk implementation.
+- ZIPs are prepared locally in a dedicated worker, without compression to avoid wasting time on already-compressed photos/videos. No file contents are uploaded to an archive service. Archive paths are flattened and duplicate filenames receive unique suffixes; originals remain individually downloadable.
+- One completed drop is retained alongside the next offer. An offer or refusal never removes it. Save it before explicitly choosing **Receive & replace** for the next stack, or starting a new drop. Completed downloads survive a peer disconnect, but not a refresh/closed tab.
+- Refresh both devices after upgrading from the original single-file protocol. Old and new open tabs do not interoperate; save any pending downloads before refreshing.
+- No resumable transfers, directory transfers, queued drops, background mobile transfers, automatic nearby discovery, or cross-network availability guarantee.
 - Offers time out after five minutes; stalled transfers cancel after one minute. Browser suspension/locking can interrupt transfers.
 - Plain HTTP/WebSocket listener; HTTPS termination is external. TURN is opt-in and UDP-only.
 
@@ -120,7 +123,7 @@ mise exec -- npm run format     # Format frontend/docs and Rust
 mise run build                  # Release binary with embedded UI
 ```
 
-The browser tests start their own server on port 3100 and local-only TURN on UDP 3479 / 49300–49399. They verify byte-for-byte multi-chunk and empty-file downloads, forced relay, direct ICE, refusal, reused codes, real QR-image decoding and automatic pairing, invalid invite recovery, connecting/connected states, and mobile layout. WebKit coverage targets the Safari engine because this is intended for sharing with phones; desktop automation is not a substitute for testing actual iOS lifecycle restrictions. Tests use separate browser contexts, but run on one host: real cross-network NAT traversal still needs deployment testing.
+The browser tests start their own server on port 3100 and local-only TURN on UDP 3479 / 49300–49399. They verify the actual file-picker flow, byte-for-byte multi-chunk and empty-file downloads, mixed file stacks, individual and ZIP downloads (including duplicate and Unicode filenames), drop size/count limits, forced relay, direct ICE, refusal, reused codes, real QR-image decoding and automatic pairing, invalid invite recovery, connecting/connected states, and mobile layout. WebKit coverage targets the Safari engine because this is intended for sharing with phones; desktop automation is not a substitute for testing actual iOS lifecycle restrictions. Tests use separate browser contexts, but run on one host: real cross-network NAT traversal still needs deployment testing.
 
 ### Layout
 
@@ -129,7 +132,11 @@ src/main.rs           HTTP/static assets, WebSocket lifecycle, CLI
 src/pairing.rs        In-memory pairing, limits, typed signaling
 src/relay.rs          Optional TURN with filtered relay destinations
 web/src/useDrop.ts    Browser pairing and WebRTC lifecycle
-web/src/transfer.ts   Consent, chunking, flow control, download lifecycle
+web/src/transfer.ts   Stack consent, chunking, flow control, download lifecycle
+web/src/TransferCard.tsx  Receive/review and individual download UI
+web/src/archive.ts   Bounded ZIP creation and safe unique filenames
+web/src/archive.worker.ts  Local background ZIP preparation
+web/src/DownloadAll.tsx  Archive preparation and download lifecycle
 web/src/protocol.ts   Transfer validation and formatting
 web/src/App.tsx       Responsive React UI
 web/src/*.test.ts     Protocol and transfer unit tests

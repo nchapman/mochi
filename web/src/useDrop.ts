@@ -352,11 +352,11 @@ export function useDrop() {
         socket.current.dispatchEvent(new Event("mochi-join"));
         setJoining(true);
       }),
-    offer: (file: File) =>
+    offer: (files: File[]) =>
       action(() => {
         if (status !== "connected" || !engine.current)
           throw new Error("Connect your other device first.");
-        engine.current.offer(file);
+        engine.current.offer(files);
       }),
     accept: () => action(() => engine.current?.accept()),
     decline: () => action(() => engine.current?.decline()),

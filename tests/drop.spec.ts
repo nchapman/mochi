@@ -78,16 +78,16 @@ async function sendAndDownload(
 ) {
   const pickerOpened = sender.waitForEvent("filechooser");
   await sender
-    .getByRole("button", { name: "Choose a file", exact: true })
+    .getByRole("button", { name: "Choose files", exact: true })
     .click();
   const picker = await pickerOpened;
-  expect(picker.isMultiple()).toBe(false);
+  expect(picker.isMultiple()).toBe(true);
   await picker.setFiles({ name, mimeType: "application/octet-stream", buffer });
   await expect(receiver.getByText(name, { exact: true })).toBeVisible();
   await expect(
     receiver.getByRole("link", { name: "Download file" }),
   ).toHaveCount(0);
-  await receiver.getByRole("button", { name: "Accept file" }).click();
+  await receiver.getByRole("button", { name: "Receive file" }).click();
   const save = receiver.getByRole("link", { name: "Download file" });
   await expect(save).toBeVisible();
   const downloadEvent = receiver.waitForEvent("download");
@@ -96,7 +96,9 @@ async function sendAndDownload(
   expect(download.suggestedFilename()).toBe(name);
   expect(await readFile((await download.path())!)).toEqual(buffer);
   await expect(
-    sender.getByText("Delivered. Happy little landing!", { exact: false }),
+    sender.getByText("Received on their device. Ready for them to save.", {
+      exact: false,
+    }),
   ).toBeVisible();
 }
 
@@ -120,13 +122,13 @@ for (const relay of [false, true]) {
         bytes,
         "a-little-something.bin",
       );
-      await p.sender.getByLabel("Choose a file to send").setInputFiles({
+      await p.sender.getByLabel("Choose files to send").setInputFiles({
         name: "not-this-one.txt",
         mimeType: "text/plain",
         buffer: Buffer.from("no"),
       });
       await expect(
-        p.receiver.getByRole("button", { name: "Accept & replace" }),
+        p.receiver.getByRole("button", { name: "Receive & replace" }),
       ).toBeVisible();
       await p.receiver.getByRole("button", { name: "No thanks" }).click();
       const retained = p.receiver.waitForEvent("download");
@@ -153,14 +155,14 @@ test("declines, transfers an empty file in reverse, and rejects a reused code", 
   const p = await devices(browser);
   const third = await newDeviceContext(browser);
   try {
-    await p.sender.getByLabel("Choose a file to send").setInputFiles({
+    await p.sender.getByLabel("Choose files to send").setInputFiles({
       name: "no-thanks.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("not yet"),
     });
     await p.receiver.getByRole("button", { name: "No thanks" }).click();
     await expect(
-      p.sender.getByText("Not this time — file declined", { exact: false }),
+      p.sender.getByText("Drop declined", { exact: false }),
     ).toBeVisible();
     await sendAndDownload(p.receiver, p.sender, Buffer.alloc(0), "empty.txt");
     const page = await third.newPage();
@@ -192,7 +194,7 @@ test("works at a phone-sized viewport without horizontal overflow", async ({
     ),
   ).toBe(true);
   await expect(
-    page.getByRole("button", { name: "Choose a file", exact: true }),
+    page.getByRole("button", { name: "Choose files", exact: true }),
   ).toBeDisabled();
   await page.screenshot({
     path: "test-results/mochi-mobile.png",
