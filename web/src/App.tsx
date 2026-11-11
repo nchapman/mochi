@@ -14,6 +14,7 @@ import {
 import { formatCode } from "./protocol";
 import { useDrop } from "./useDrop";
 import { PairingQr } from "./PairingQr";
+import { PairingCodeInput } from "./PairingCodeInput";
 import { TransferCard } from "./TransferCard";
 
 import { Mochi } from "./Mochi";
@@ -286,16 +287,9 @@ export default function App() {
                 >
                   <label htmlFor="peer-code">Your other device's code</label>
                   <div className="join-row">
-                    <input
-                      id="peer-code"
-                      aria-label="Your other device's code"
+                    <PairingCodeInput
                       value={code}
-                      onChange={(e) => setCode(e.target.value.toUpperCase())}
-                      placeholder="XXXXX-XXXXX"
-                      maxLength={16}
-                      autoComplete="off"
-                      autoCapitalize="characters"
-                      spellCheck={false}
+                      onChange={setCode}
                       disabled={drop.status !== "waiting"}
                     />
                     <button

@@ -524,12 +524,13 @@ label {
   width: 100%;
   border: 1px solid #e0e4d7;
   border-radius: 7px;
-  padding: 11px 10px;
+  min-height: 48px;
+  padding: 12px 14px;
   background: #fffefa;
   color: #47583a;
   letter-spacing: 1.3px;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 12px;
+  font-size: 16px;
 }
 .join-row input::placeholder {
   color: #b6baac;
@@ -560,8 +561,9 @@ label {
   opacity: 0.42;
 }
 .join-button {
-  padding: 10px 13px;
-  font-size: 11px;
+  min-height: 48px;
+  padding: 10px 15px;
+  font-size: 12px;
 }
 .drop-zone {
   border: 1px dashed #d2d9c5;
@@ -1197,6 +1199,11 @@ label {
   }
   .file-limit {
     font-size: 9px;
+  }
+}
+@media (max-width: 400px) {
+  .join-row {
+    flex-direction: column;
   }
 }
 .replacement-warning {
