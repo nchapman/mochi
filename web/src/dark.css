@@ -98,8 +98,8 @@
     background: var(--dark-warning-text);
   }
   .name-shuffle:hover:not(:disabled),
-  .icon-button:hover,
-  .qr-toggle:hover,
+  .icon-button:hover:not(:disabled),
+  .qr-toggle:hover:not(:disabled),
   .file-download:hover,
   .button.secondary:hover {
     background: var(--dark-raised);

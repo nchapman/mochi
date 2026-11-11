@@ -203,7 +203,9 @@ export default function App() {
               <span className="step">01</span>{" "}
               {paired || pairing ? "YOUR DEVICES" : "CONNECT DEVICES"}{" "}
               {!paired && !pairing && (
-                <span className={`status-pill ${ended ? "offline" : ""}`}>
+                <span
+                  className={`status-pill connection-status-pill ${ended ? "offline" : ""}`}
+                >
                   <span className="live-dot" />
                   {ended
                     ? "Offline"
@@ -256,7 +258,7 @@ export default function App() {
                       : "Loading…"}
                   </span>
                 </div>
-                <div className="own-code">
+                <div className="own-code" aria-busy={!drop.identity}>
                   <code data-testid="pairing-code">
                     {formatCode(drop.identity?.code ?? "")}
                   </code>
@@ -272,13 +274,11 @@ export default function App() {
                 <p className="code-hint">
                   Enter this code on your other device.
                 </p>
-                {drop.identity && (
-                  <PairingQr
-                    key={drop.identity.code}
-                    code={drop.identity.code}
-                    name={drop.identity.name}
-                  />
-                )}
+                <PairingQr
+                  key={drop.identity?.code}
+                  code={drop.identity?.code}
+                  name={drop.name}
+                />
                 <div className="or-divider">
                   <span>OR</span>
                 </div>

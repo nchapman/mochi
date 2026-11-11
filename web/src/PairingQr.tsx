@@ -3,15 +3,16 @@ import { QRCodeSVG } from "qrcode.react";
 import { ChevronDown, QrCode } from "lucide-react";
 import { isLoopbackUrl, pairingUrl } from "./pairing-link";
 
-export function PairingQr({ code, name }: { code: string; name: string }) {
+export function PairingQr({ code, name }: { code?: string; name: string }) {
   const [open, setOpen] = useState(false);
-  const url = pairingUrl(window.location.href, code);
-  const loopback = isLoopbackUrl(url);
+  const url = code ? pairingUrl(window.location.href, code) : undefined;
+  const loopback = url ? isLoopbackUrl(url) : false;
 
   return (
     <div className="qr-pairing">
       <button
         className="qr-toggle"
+        disabled={!url}
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-controls="pairing-qr"
@@ -24,7 +25,7 @@ export function PairingQr({ code, name }: { code: string; name: string }) {
           aria-hidden="true"
         />
       </button>
-      {open && (
+      {open && url && (
         <div id="pairing-qr" className="qr-panel">
           <QRCodeSVG
             value={url}

@@ -162,6 +162,10 @@ button {
   font-weight: 500;
   border-radius: 5px;
 }
+.connection-status-pill {
+  width: 84px;
+  flex-shrink: 0;
+}
 .status-pill .live-dot {
   width: 4px;
   height: 4px;
@@ -398,6 +402,10 @@ button {
   margin-bottom: 9px;
 }
 .code-label span:last-child {
+  width: 10ch;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   font-size: 10px;
   color: #a0a495;
 }
@@ -414,6 +422,7 @@ button {
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 20px;
   font-weight: 500;
+  line-height: 28px;
   letter-spacing: 1.2px;
   white-space: nowrap;
 }
@@ -427,7 +436,11 @@ button {
   border-radius: 5px;
   padding: 5px;
 }
-.icon-button:hover {
+.icon-button:disabled,
+.qr-toggle:disabled {
+  opacity: 0.42;
+}
+.icon-button:hover:not(:disabled) {
   background: #e8eddf;
 }
 .copy-button {
@@ -455,7 +468,7 @@ button {
   font-size: 11px;
   text-align: left;
 }
-.qr-toggle:hover {
+.qr-toggle:hover:not(:disabled) {
   background: #eff4e7;
 }
 .qr-toggle > svg:last-child {

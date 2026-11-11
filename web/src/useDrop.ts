@@ -22,8 +22,12 @@ type ErrorSource = "general" | "code";
 export function useDrop() {
   const [generation, setGeneration] = useState(0);
   const [identity, setIdentity] = useState<Identity>();
-  const [name, setName] = useState(() => readDeviceName() ?? "");
-  const [nameRemembered, setNameRemembered] = useState(Boolean(name));
+  const [{ name, remembered: nameRemembered }, setDeviceName] = useState(() => {
+    // Cosmetic names can be chosen locally; pairing codes remain server-issued.
+    // Settle the name and its caption before the first paint, not on welcome.
+    const name = readDeviceName() ?? shuffleDeviceName("");
+    return { name, remembered: rememberDeviceName(name) };
+  });
   const nameRef = useRef(name);
   const [peer, setPeer] = useState("");
   const [status, setStatus] = useState<Status>("loading");
@@ -46,8 +50,7 @@ export function useDrop() {
 
   const chooseName = (next: string) => {
     nameRef.current = next;
-    setName(next);
-    setNameRemembered(rememberDeviceName(next));
+    setDeviceName({ name: next, remembered: rememberDeviceName(next) });
     setIdentity((current) => (current ? { ...current, name: next } : current));
   };
 
