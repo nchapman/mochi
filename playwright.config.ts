@@ -13,7 +13,7 @@ export default defineConfig({
   ],
   webServer: {
     command:
-      'npm run build && cargo run -- --bind 127.0.0.1:3100 --stun-url "" --turn-public-ip 127.0.0.1 --turn-port 3479 --turn-min-port 49300 --turn-max-port 49399 --turn-allow-private-peers',
+      'npm run build && cargo run -- --bind 127.0.0.1:3100 --trusted-proxy 127.0.0.1 --stun-url "" --turn-public-ip 127.0.0.1 --turn-port 3479 --turn-min-port 49300 --turn-max-port 49399 --turn-allow-private-peers',
     url: "http://127.0.0.1:3100/healthz",
     reuseExistingServer: false,
     timeout: 180_000,

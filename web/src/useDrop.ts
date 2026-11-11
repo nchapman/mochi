@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FileTransfer, type Transfers } from "./transfer";
 import { normalizeCode } from "./protocol";
+import { parsePairingInvite, type PairingInvite } from "./pairing-link";
 
 export type Status =
   | "loading"
@@ -24,6 +25,7 @@ export function useDrop() {
   const [transfers, setTransfers] = useState<Transfers>({});
   const engine = useRef<FileTransfer | null>(null);
   const socket = useRef<WebSocket | null>(null);
+  const pendingInvite = useRef<PairingInvite | null | undefined>(undefined);
 
   useEffect(() => {
     let alive = true;
@@ -39,7 +41,19 @@ export function useDrop() {
     setPeer("");
     setStatus("loading");
     setRoute("checking");
-    setError("");
+    // Keep the invite across StrictMode's effect replay, consume it only once
+    // the live socket is ready, and remove the bearer code from browser history.
+    if (pendingInvite.current === undefined) {
+      pendingInvite.current = parsePairingInvite(location.hash);
+      if (pendingInvite.current) {
+        history.replaceState(
+          history.state,
+          "",
+          location.pathname + location.search,
+        );
+      }
+    }
+    setError(pendingInvite.current?.error ?? "");
     setJoining(false);
     setTransfers({});
 
@@ -142,6 +156,13 @@ export function useDrop() {
                 expiresAt: Date.now() + message.expires_in * 1000,
               });
               setStatus("waiting");
+              if (pendingInvite.current?.code) {
+                const code = pendingInvite.current.code;
+                pendingInvite.current = null;
+                send({ type: "join", code });
+                ws.dispatchEvent(new Event("mochi-join"));
+                setJoining(true);
+              }
               break;
             case "paired": {
               clearTimeout(joinTimer);
@@ -316,7 +337,10 @@ export function useDrop() {
     error,
     joining,
     transfers,
-    reset: () => setGeneration((n) => n + 1),
+    reset: () => {
+      pendingInvite.current = null;
+      setGeneration((n) => n + 1);
+    },
     join: (value: string) =>
       action(() => {
         const code = normalizeCode(value);

@@ -3,7 +3,8 @@
 A little file drop. A Rust server, an embedded React app, and a direct WebRTC connection between two devices.
 
 - Cute, randomly assigned device names.
-- A 10-character, single-use pairing code. No accounts or file uploads.
+- A 10-character, single-use pairing code, or scan a QR to connect automatically. No accounts or file uploads.
+- A clear two-device connection view with both cute names and avatars.
 - Pick or drop a file; the other device accepts, receives, and downloads it.
 - Encrypted, reliable, ordered WebRTC data channels with progress, backpressure, cancellation, and receiver consent.
 - Direct connections preferred; optional UDP TURN built into the same executable.
@@ -51,7 +52,9 @@ drop.example.com {
 }
 ```
 
-Open the HTTPS URL on both devices. Enter either device's code on the other. Once connected, either device can send files. Keep both pages open and awake until the receiver has saved their download. For local HTTPS, both devices must trust the certificate.
+Open the HTTPS URL on both devices. Enter either device's code on the other, or expand **Or scan to connect** and scan it with your phone's camera. The QR uses the current app address with a `#join=…` fragment, connects automatically, and is removed from the receiving browser's URL/history entry. The code never enters the HTTP URL or a QR-generation service; QR images are generated locally. The QR shares the manual code's expiry and single-use behavior. A localhost URL will not work from another device, so use the shared HTTPS address.
+
+Once connected, both names and avatars appear together with a **Connected** status. Either device can send files. Keep both pages open and awake until the receiver has saved their download. For local HTTPS, both devices must trust the certificate.
 
 `--origin` is the exact browser origin, with no trailing slash. Without it, the server requires the WebSocket Origin authority to match Host. `--trusted-proxy` opts exact TCP-peer IPs into `X-Forwarded-For` processing (repeat the flag or comma-separate IPs). Configure your proxy to set/append the real client address. Mochi walks the chain right-to-left and stops at the first untrusted hop; missing/malformed forwarding headers from a trusted proxy are rejected. Never trust a public/shared IP indiscriminately. Without this setting, forwarding headers are ignored and users behind a proxy share its connection/guess limits. Keep edge rate limiting for a larger deployment.
 
@@ -117,7 +120,7 @@ mise exec -- npm run format     # Format frontend/docs and Rust
 mise run build                  # Release binary with embedded UI
 ```
 
-The browser tests start their own server on port 3100 and local-only TURN on UDP 3479 / 49300–49399. They verify byte-for-byte multi-chunk and empty-file downloads, forced relay, direct ICE, refusal, reused codes, and mobile layout. WebKit coverage targets the Safari engine because this is intended for sharing with phones; desktop automation is not a substitute for testing actual iOS lifecycle restrictions. Tests use separate browser contexts, but run on one host: real cross-network NAT traversal still needs deployment testing.
+The browser tests start their own server on port 3100 and local-only TURN on UDP 3479 / 49300–49399. They verify byte-for-byte multi-chunk and empty-file downloads, forced relay, direct ICE, refusal, reused codes, real QR-image decoding and automatic pairing, invalid invite recovery, connecting/connected states, and mobile layout. WebKit coverage targets the Safari engine because this is intended for sharing with phones; desktop automation is not a substitute for testing actual iOS lifecycle restrictions. Tests use separate browser contexts, but run on one host: real cross-network NAT traversal still needs deployment testing.
 
 ### Layout
 

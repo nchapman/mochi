@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { formatBytes, formatCode } from "./protocol";
 import { useDrop } from "./useDrop";
+import { PairingQr } from "./PairingQr";
 import type { Transfer } from "./transfer";
 
 function Mochi({
@@ -42,6 +43,89 @@ function Mochi({
       </div>
       <div className="mochi-shadow" />
     </div>
+  );
+}
+
+function DeviceConnection({
+  name,
+  peer,
+  connecting,
+  route,
+  reset,
+}: {
+  name: string;
+  peer: string;
+  connecting: boolean;
+  route: "direct" | "relay" | "checking";
+  reset: () => void;
+}) {
+  return (
+    <section
+      className={`device-connection ${connecting ? "is-connecting" : "is-connected"}`}
+      aria-label="Device connection"
+    >
+      <div className="connection-status" role="status">
+        <h2>
+          {connecting ? (
+            <LoaderCircle className="spin" size={19} aria-hidden="true" />
+          ) : (
+            <Check size={19} aria-hidden="true" />
+          )}
+          {connecting ? "Connecting…" : "Connected"}
+        </h2>
+        <p>
+          {connecting
+            ? "Finding a path between you."
+            : "Ready to send, both ways."}
+        </p>
+      </div>
+      <div className="connection-pair">
+        <div
+          className="connection-device"
+          role="group"
+          aria-label="This device"
+        >
+          <Mochi />
+          <span>This device</span>
+          <h3>{name}</h3>
+        </div>
+        <div className="connection-bridge" aria-hidden="true">
+          <span>
+            <Link2 size={20} />
+          </span>
+        </div>
+        <div
+          className="connection-device"
+          role="group"
+          aria-label="Other device"
+        >
+          <Mochi peach />
+          <span>Other device</span>
+          <h3>{peer}</h3>
+        </div>
+      </div>
+      <span className="connection-detail">
+        {connecting ? (
+          <>
+            <LockKeyhole size={14} aria-hidden="true" /> Setting up your secure
+            connection
+          </>
+        ) : (
+          <>
+            <ShieldCheck size={14} aria-hidden="true" />
+            {route === "relay"
+              ? "Encrypted · TURN relay"
+              : route === "direct"
+                ? "Encrypted · Direct connection"
+                : "Encrypted · WebRTC connection"}
+          </>
+        )}
+      </span>
+      <button className="text-button" onClick={reset}>
+        <RotateCcw size={14} aria-hidden="true" />
+        {connecting ? "Cancel connection" : "Start a new drop"}
+      </button>
+    </section>
   );
 }
 
@@ -221,30 +305,45 @@ export default function App() {
         <section className="drop-workspace" aria-label="File sharing">
           <div className="device-card">
             <div className="card-label">
-              <span className="step">01</span> MEET YOUR DEVICE{" "}
-              <span className={`status-pill ${ended ? "offline" : ""}`}>
-                <span className="live-dot" />
-                {ended
-                  ? "Offline"
-                  : drop.status === "loading"
-                    ? "Waking up"
-                    : paired
-                      ? "Paired"
+              <span className="step">01</span>{" "}
+              {paired || pairing ? "YOUR TWO DEVICES" : "MEET YOUR DEVICE"}{" "}
+              {!paired && !pairing && (
+                <span className={`status-pill ${ended ? "offline" : ""}`}>
+                  <span className="live-dot" />
+                  {ended
+                    ? "Offline"
+                    : drop.status === "loading"
+                      ? "Waking up"
                       : "Online"}
-              </span>
+                </span>
+              )}
             </div>
-            <div className="device-identity">
-              <Mochi />
-              <div className="identity-text">
-                <span>You're a</span>
-                <h2>{drop.identity?.name ?? "Little Mochi"}</h2>
-                <p>This device. Very nice to meet you.</p>
+            {!paired && !pairing && (
+              <div
+                className="device-identity"
+                role="group"
+                aria-label="This device"
+              >
+                <Mochi />
+                <div className="identity-text">
+                  <span>You're a</span>
+                  <h2>{drop.identity?.name ?? "Little Mochi"}</h2>
+                  <p>This device. Very nice to meet you.</p>
+                </div>
+                <span className="identity-star" aria-hidden="true">
+                  ✳
+                </span>
               </div>
-              <span className="identity-star" aria-hidden="true">
-                ✳
-              </span>
-            </div>
-            {!paired && !pairing && !ended ? (
+            )}
+            {paired || pairing ? (
+              <DeviceConnection
+                name={drop.identity?.name ?? "Little Mochi"}
+                peer={drop.peer}
+                connecting={pairing}
+                route={drop.route}
+                reset={reset}
+              />
+            ) : !ended ? (
               <>
                 <div className="code-label">
                   <span>Your secret hello</span>
@@ -271,6 +370,13 @@ export default function App() {
                   Enter this code on your other device.
                   <br /> Or enter theirs below. Either way works.
                 </p>
+                {drop.identity && (
+                  <PairingQr
+                    key={drop.identity.code}
+                    code={drop.identity.code}
+                    name={drop.identity.name}
+                  />
+                )}
                 <div className="or-divider">
                   <span>OR, SAY HELLO FIRST</span>
                 </div>
@@ -316,46 +422,14 @@ export default function App() {
               </>
             ) : (
               <div className="paired-panel">
-                <div className={`paired-icon ${ended ? "ended" : ""}`}>
-                  {pairing ? (
-                    <LoaderCircle className="spin" size={23} />
-                  ) : ended ? (
-                    <RotateCcw size={23} />
-                  ) : (
-                    <Link2 size={23} />
-                  )}
+                <div className="paired-icon ended">
+                  <RotateCcw size={23} />
                 </div>
-                <h3>
-                  {pairing
-                    ? "Saying hello…"
-                    : ended
-                      ? "A fresh start?"
-                      : "A lovely connection."}
-                </h3>
-                <p>
-                  {ended ? (
-                    "New drop, new code, same little magic."
-                  ) : (
-                    <>
-                      {" "}
-                      {paired ? "Connected to" : "Finding a path to"}{" "}
-                      <strong>{drop.peer}</strong>
-                    </>
-                  )}
-                </p>
-                {paired && (
-                  <span className="connection-detail">
-                    <ShieldCheck size={14} />{" "}
-                    {drop.route === "relay"
-                      ? "Encrypted · TURN relay"
-                      : drop.route === "direct"
-                        ? "Encrypted · Direct connection"
-                        : "Encrypted · WebRTC connection"}
-                  </span>
-                )}
+                <h3>A fresh start?</h3>
+                <p>New drop, new code, same little magic.</p>
                 <button className="text-button" onClick={reset}>
                   <RotateCcw size={14} />
-                  {ended ? "Get a fresh code" : "Start a new drop"}
+                  Get a fresh code
                 </button>
               </div>
             )}

@@ -1,9 +1,10 @@
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
+import { test, newDeviceContext } from "./fixtures";
 import { readFile } from "node:fs/promises";
 
 async function devices(browser: Browser, relay = false) {
-  const a = await browser.newContext();
-  const b = await browser.newContext();
+  const a = await newDeviceContext(browser);
+  const b = await newDeviceContext(browser);
   if (relay) {
     for (const context of [a, b])
       await context.addInitScript(() => {
@@ -24,13 +25,39 @@ async function devices(browser: Browser, relay = false) {
   await expect(sender.getByTestId("pairing-code")).not.toHaveText(
     "·····-·····",
   );
+  await expect(receiver.getByTestId("pairing-code")).not.toHaveText(
+    "·····-·····",
+  );
+  const senderName = await sender
+    .getByRole("group", { name: "This device", exact: true })
+    .getByRole("heading")
+    .innerText();
+  const receiverName = await receiver
+    .getByRole("group", { name: "This device", exact: true })
+    .getByRole("heading")
+    .innerText();
   const code = await sender.getByTestId("pairing-code").innerText();
   await receiver.getByLabel("Your other device's code").fill(code);
   await receiver.getByRole("button", { name: "Connect", exact: true }).click();
-  for (const page of [sender, receiver])
+  for (const [page, own, peer] of [
+    [sender, senderName, receiverName],
+    [receiver, receiverName, senderName],
+  ] as const) {
+    const connection = page.getByRole("region", { name: "Device connection" });
     await expect(
-      page.getByRole("heading", { name: "A lovely connection." }),
+      connection.getByRole("heading", { name: "Connected", exact: true }),
     ).toBeVisible();
+    await expect(
+      connection
+        .getByRole("group", { name: "This device", exact: true })
+        .getByRole("heading", { name: own, exact: true }),
+    ).toBeVisible();
+    await expect(
+      connection
+        .getByRole("group", { name: "Other device", exact: true })
+        .getByRole("heading", { name: peer, exact: true }),
+    ).toBeVisible();
+  }
   return {
     sender,
     receiver,
@@ -101,7 +128,11 @@ for (const relay of [false, true]) {
       const retained = p.receiver.waitForEvent("download");
       await p.receiver.getByRole("link", { name: "Download file" }).click();
       expect(await readFile((await (await retained).path())!)).toEqual(bytes);
-      await p.sender.close();
+      // End the channel explicitly; abrupt tab teardown depends on ICE timeouts.
+      await p.sender.getByRole("button", { name: "Start a new drop" }).click();
+      await expect(
+        p.receiver.getByRole("region", { name: "Device connection" }),
+      ).toHaveCount(0);
       await expect(
         p.receiver.getByRole("link", { name: "Download file" }),
       ).toBeVisible();
@@ -116,7 +147,7 @@ test("declines, transfers an empty file in reverse, and rejects a reused code", 
   browser,
 }) => {
   const p = await devices(browser);
-  const third = await browser.newContext();
+  const third = await newDeviceContext(browser);
   try {
     await p.sender.getByLabel("Choose a file to send").setInputFiles({
       name: "no-thanks.txt",
