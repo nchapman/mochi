@@ -10,8 +10,12 @@ run = "npm ci"
 description = "Run Vite and the Rust server with live frontend updates"
 run = "node scripts/dev.mjs"
 
+[tasks.lint]
+description = "Lint and type-check TypeScript using tsconfig.json"
+run = "npm run lint"
+
 [tasks.check]
-description = "Build frontend, run unit tests, format checks, and Rust lint/tests"
+description = "Lint and build frontend, run unit tests, format checks, and Rust lint/tests"
 run = "npm run check"
 
 [tasks.e2e]

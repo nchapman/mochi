@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --config web/vite.config.ts",
-    "build": "tsc -b && vite build --config web/vite.config.ts",
+    "lint": "tsc --project tsconfig.json",
+    "build": "npm run lint && vite build --config web/vite.config.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "format": "prettier --write . && cargo fmt",

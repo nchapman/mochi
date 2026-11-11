@@ -119,12 +119,15 @@ UDP-blocked networks may still fail. TURN over TCP/TLS, external TURN configurat
 ## Development and checks
 
 ```sh
-mise run check                  # Formatting, TS build, JS tests, Rust fmt/clippy/tests
+mise run lint                   # TypeScript type checking and compiler lint rules
+mise run check                  # Formatting, TS lint/build, JS tests, Rust fmt/clippy/tests
 mise exec -- npx playwright install chromium webkit
 mise run e2e                    # Real Chromium and WebKit file transfers
 mise exec -- npm run format     # Format frontend/docs and Rust
 mise run build                  # Release binary with embedded UI
 ```
+
+`tsconfig.json` is the source of truth for TypeScript linting across the app, unit tests, browser tests, and tool configs. `mise run lint` (or `npm run lint`) runs the compiler without emitting files: strict type checks, unused locals/parameters, missing returns, switch fallthrough, explicit overrides, and Vite-compatible module checks. Builds run the same lint command, so `mise run check` includes it too. Prettier handles formatting separately; no additional JavaScript linting framework is needed.
 
 The browser tests start their own server on port 3100 and local-only TURN on UDP 3479 / 49300–49399. They verify the actual file-picker flow, byte-for-byte multi-chunk and empty-file downloads, mixed file stacks, individual and ZIP downloads (including duplicate and Unicode filenames), drop size/count limits, forced relay, direct ICE, refusal, reused codes, real QR-image decoding and automatic pairing, invalid invite recovery, remembered names, live name changes, blocked browser storage, connecting/connected states, and mobile layout. WebKit coverage targets the Safari engine because this is intended for sharing with phones; desktop automation is not a substitute for testing actual iOS lifecycle restrictions. Tests use separate browser contexts, but run on one host: real cross-network NAT traversal still needs deployment testing.
 
