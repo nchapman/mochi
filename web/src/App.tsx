@@ -42,18 +42,40 @@ function Mochi({
   );
 }
 
+function NameShuffle({
+  onClick,
+  disabled = false,
+}: {
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      className="name-shuffle"
+      aria-label="Shuffle device name"
+      title="Try another name"
+      onClick={onClick}
+      disabled={disabled}
+    >
+      <RotateCcw size={13} aria-hidden="true" />
+    </button>
+  );
+}
+
 function DeviceConnection({
   name,
   peer,
   connecting,
   route,
   reset,
+  shuffleName,
 }: {
   name: string;
   peer: string;
   connecting: boolean;
   route: "direct" | "relay" | "checking";
   reset: () => void;
+  shuffleName: () => void;
 }) {
   return (
     <section
@@ -83,7 +105,10 @@ function DeviceConnection({
         >
           <Mochi />
           <span>This device</span>
-          <h3>{name}</h3>
+          <div className="device-name">
+            <h3>{name}</h3>
+            <NameShuffle onClick={shuffleName} disabled={connecting} />
+          </div>
         </div>
         <div className="connection-bridge" aria-hidden="true">
           <span>
@@ -239,21 +264,29 @@ export default function App() {
                 <Mochi />
                 <div className="identity-text">
                   <span>You're a</span>
-                  <h2>{drop.identity?.name ?? "Little Mochi"}</h2>
-                  <p>This device. Very nice to meet you.</p>
+                  <div className="device-name">
+                    <h2>{drop.name || "Little Mochi"}</h2>
+                    <NameShuffle
+                      onClick={drop.shuffleName}
+                      disabled={drop.status === "loading"}
+                    />
+                  </div>
+                  <p>
+                    {drop.nameRemembered
+                      ? "Remembered in this browser."
+                      : "Your name for this visit."}
+                  </p>
                 </div>
-                <span className="identity-star" aria-hidden="true">
-                  ✳
-                </span>
               </div>
             )}
             {paired || pairing ? (
               <DeviceConnection
-                name={drop.identity?.name ?? "Little Mochi"}
+                name={drop.name || "Little Mochi"}
                 peer={drop.peer}
                 connecting={pairing}
                 route={drop.route}
                 reset={reset}
+                shuffleName={drop.shuffleName}
               />
             ) : !ended ? (
               <>

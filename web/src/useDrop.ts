@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { FileTransfer, type Transfers } from "./transfer";
 import { normalizeCode } from "./protocol";
 import { parsePairingInvite, type PairingInvite } from "./pairing-link";
+import {
+  readDeviceName,
+  rememberDeviceName,
+  shuffleDeviceName,
+} from "./device-name";
 
 export type Status =
   | "loading"
@@ -15,6 +20,9 @@ type Identity = { name: string; code: string; expiresAt: number };
 export function useDrop() {
   const [generation, setGeneration] = useState(0);
   const [identity, setIdentity] = useState<Identity>();
+  const [name, setName] = useState(() => readDeviceName() ?? "");
+  const [nameRemembered, setNameRemembered] = useState(Boolean(name));
+  const nameRef = useRef(name);
   const [peer, setPeer] = useState("");
   const [status, setStatus] = useState<Status>("loading");
   const [route, setRoute] = useState<"direct" | "relay" | "checking">(
@@ -26,6 +34,13 @@ export function useDrop() {
   const engine = useRef<FileTransfer | null>(null);
   const socket = useRef<WebSocket | null>(null);
   const pendingInvite = useRef<PairingInvite | null | undefined>(undefined);
+
+  const chooseName = (next: string) => {
+    nameRef.current = next;
+    setName(next);
+    setNameRemembered(rememberDeviceName(next));
+    setIdentity((current) => (current ? { ...current, name: next } : current));
+  };
 
   useEffect(() => {
     let alive = true;
@@ -148,10 +163,15 @@ export function useDrop() {
           if (!alive || terminal) return;
           const message = JSON.parse(event.data);
           switch (message.type) {
-            case "welcome":
+            case "welcome": {
               clearTimeout(connectionTimer);
+              const name = readDeviceName() || nameRef.current || message.name;
+              chooseName(name);
+              // Send the cosmetic name before any automatic QR join. Names
+              // never replace the single-use code or imply device trust.
+              if (name !== message.name) send({ type: "rename", name });
               setIdentity({
-                name: message.name,
+                name,
                 code: message.code,
                 expiresAt: Date.now() + message.expires_in * 1000,
               });
@@ -163,6 +183,10 @@ export function useDrop() {
                 ws.dispatchEvent(new Event("mochi-join"));
                 setJoining(true);
               }
+              break;
+            }
+            case "peer_renamed":
+              setPeer(message.name);
               break;
             case "paired": {
               clearTimeout(joinTimer);
@@ -331,6 +355,22 @@ export function useDrop() {
   };
   return {
     identity,
+    name,
+    nameRemembered,
+    shuffleName: () =>
+      action(() => {
+        const next = shuffleDeviceName(nameRef.current);
+        if (socket.current?.readyState === WebSocket.OPEN) {
+          socket.current.send(JSON.stringify({ type: "rename", name: next }));
+        } else if (
+          status === "connected" ||
+          status === "connecting" ||
+          status === "loading"
+        ) {
+          throw new Error("Reconnect before changing your device name.");
+        }
+        chooseName(next);
+      }),
     peer,
     status,
     route,

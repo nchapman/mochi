@@ -2,7 +2,7 @@
 
 A little file drop. A Rust server, an embedded React app, and a direct WebRTC connection between two devices.
 
-- Cute, randomly assigned device names.
+- Cute device names from 4,096 combinations, remembered in this browser, with a subtle shuffle button.
 - A 10-character, single-use pairing code, or scan a QR to connect automatically. No accounts or file uploads.
 - A clear two-device connection view with both cute names and avatars.
 - Select or drop up to 20 files as a stack. Review, **Receive files**, then save individually or **Download all (.zip)**.
@@ -55,6 +55,8 @@ drop.example.com {
 
 Open the HTTPS URL on both devices. Enter either device's code on the other, or expand **Or scan to connect** and scan it with your phone's camera. The QR uses the current app address with a `#join=…` fragment, connects automatically, and is removed from the receiving browser's URL/history entry. The code never enters the HTTP URL or a QR-generation service; QR images are generated locally. The QR shares the manual code's expiry and single-use behavior. A localhost URL will not work from another device, so use the shared HTTPS address.
 
+Your name is remembered locally in this browser for this site address. The small refresh icon beside your name chooses a different one, without changing your pairing code or interrupting a transfer. Your connected peer sees the new name immediately; other open tabs pick it up on their next refresh or new drop. If browser storage is blocked, the name lasts for this visit instead. Private browsing, cleared site data, a different browser, or a different site address can give you a new name.
+
 Once connected, both names and avatars appear together with a **Connected** status. Either device can send files. **Choose files** (or drop them onto the page) sends a stack for the other device to review. **Receive files** starts the transfer; the receiver then saves individual files or downloads one ZIP. Keep both pages open and awake until the receiver has saved their downloads. For local HTTPS, both devices must trust the certificate.
 
 `--origin` is the exact browser origin, with no trailing slash. Without it, the server requires the WebSocket Origin authority to match Host. `--trusted-proxy` opts exact TCP-peer IPs into `X-Forwarded-For` processing (repeat the flag or comma-separate IPs). Configure your proxy to set/append the real client address. Mochi walks the chain right-to-left and stops at the first untrusted hop; missing/malformed forwarding headers from a trusted proxy are rejected. Never trust a public/shared IP indiscriminately. Without this setting, forwarding headers are ignored and users behind a proxy share its connection/guess limits. Keep edge rate limiting for a larger deployment.
@@ -95,11 +97,11 @@ UDP-blocked networks may still fail. TURN over TCP/TLS, external TURN configurat
 ## Security and privacy model
 
 - Codes contain **50 random bits**: ten characters from a 32-character, non-ambiguous alphabet. Separators and case are ignored. They expire after 10 minutes and both codes are consumed atomically when paired.
-- Treat a code as a temporary bearer secret. Share it privately. Device names are friendly labels, not verified identities.
+- Treat a code as a temporary bearer secret. Share it privately. Device names are friendly labels, not verified identities. A remembered name is not a trusted device: duplicates and deliberate copying are possible. Recognizable names can link visits, so use the shuffle icon if you prefer a fresh label. Renaming does not renew codes, reset guess limits, or grant access.
 - A device can only signal its paired partner. The receiver must explicitly accept the offered stack before any file bytes are sent. Acceptance is all-or-nothing; individual files can be saved separately after receipt.
 - Guessing is limited to 10 attempts per IP per minute, across reconnects. At most 32 live sessions per IP and 2,048 total connections; bounded signaling queues, frame sizes, message rates, heartbeat deadlines, and code expiry protect server resources.
 - File content travels over DTLS-encrypted WebRTC, never through the HTTP/WebSocket service. TURN forwards encrypted packets when needed. The signaling server is trusted to deliver the app and exchange the correct peer fingerprints; there is no independent verification against a malicious server.
-- The server does not persist files, pairing codes, or device identities. Pairing/session state lives in RAM. Network addresses and signaling metadata are visible to the server. A peer can learn network addresses through ICE.
+- The server does not persist files, pairing codes, or device identities. Pairing/session state lives in RAM. The browser stores only its cosmetic name in local storage, not a permanent device ID or pairing secret. Network addresses and signaling metadata are visible to the server. A peer can learn network addresses through ICE.
 - Google's public STUN service is configured by default and learns the client's network address. Set `MOCHI_STUN_URL` to your own STUN URL, or to an empty string to disable it. There are no external fonts, analytics, or frontend CDN requests.
 - Received content is only offered as an attachment, never previewed/rendered; filenames are sanitized. Downloading a file does not make its contents safe to open.
 
@@ -123,7 +125,7 @@ mise exec -- npm run format     # Format frontend/docs and Rust
 mise run build                  # Release binary with embedded UI
 ```
 
-The browser tests start their own server on port 3100 and local-only TURN on UDP 3479 / 49300–49399. They verify the actual file-picker flow, byte-for-byte multi-chunk and empty-file downloads, mixed file stacks, individual and ZIP downloads (including duplicate and Unicode filenames), drop size/count limits, forced relay, direct ICE, refusal, reused codes, real QR-image decoding and automatic pairing, invalid invite recovery, connecting/connected states, and mobile layout. WebKit coverage targets the Safari engine because this is intended for sharing with phones; desktop automation is not a substitute for testing actual iOS lifecycle restrictions. Tests use separate browser contexts, but run on one host: real cross-network NAT traversal still needs deployment testing.
+The browser tests start their own server on port 3100 and local-only TURN on UDP 3479 / 49300–49399. They verify the actual file-picker flow, byte-for-byte multi-chunk and empty-file downloads, mixed file stacks, individual and ZIP downloads (including duplicate and Unicode filenames), drop size/count limits, forced relay, direct ICE, refusal, reused codes, real QR-image decoding and automatic pairing, invalid invite recovery, remembered names, live name changes, blocked browser storage, connecting/connected states, and mobile layout. WebKit coverage targets the Safari engine because this is intended for sharing with phones; desktop automation is not a substitute for testing actual iOS lifecycle restrictions. Tests use separate browser contexts, but run on one host: real cross-network NAT traversal still needs deployment testing.
 
 ### Layout
 

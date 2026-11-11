@@ -15,6 +15,7 @@ const MAX_SESSIONS: usize = 2048;
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ClientMessage {
+    Rename { name: String },
     Join { code: String },
     Signal { signal: Signal },
 }
@@ -57,6 +58,12 @@ pub enum ServerMessage {
     },
     Signal {
         signal: Signal,
+    },
+    Renamed {
+        name: String,
+    },
+    PeerRenamed {
+        name: String,
     },
     PeerLeft,
     Expired,
@@ -103,17 +110,7 @@ impl Lobby {
                 break code;
             }
         };
-        let adjectives = [
-            "Sleepy", "Peachy", "Cozy", "Tiny", "Happy", "Bouncy", "Cloudy", "Sunny",
-        ];
-        let animals = [
-            "Otter", "Panda", "Bunny", "Fox", "Duck", "Koala", "Seal", "Capybara",
-        ];
-        let name = format!(
-            "{} {}",
-            adjectives[rng.random_range(0..adjectives.len())],
-            animals[rng.random_range(0..animals.len())]
-        );
+        let name = crate::names::random_name();
         self.next_id += 1;
         let id = self.next_id;
         tx.try_send(ServerMessage::Welcome {
@@ -144,6 +141,7 @@ impl Lobby {
         now: Instant,
     ) -> Result<(), &'static str> {
         match message {
+            ClientMessage::Rename { name } => self.rename(id, name),
             ClientMessage::Join { code } => self.join(id, &code, now),
             ClientMessage::Signal { signal } => {
                 let peer = self
@@ -158,6 +156,27 @@ impl Lobby {
                 Ok(())
             }
         }
+    }
+
+    fn rename(&mut self, id: u64, name: String) -> Result<(), &'static str> {
+        if !crate::names::valid_name(&name) {
+            return Err("Choose a name from Mochi's name pool.");
+        }
+        let session = self.sessions.get_mut(&id).ok_or("Connection expired.")?;
+        session.name = name.clone();
+        let peer = session.peer;
+        // Names are cosmetic: renaming never changes codes, expiry, or trust.
+        if !self.send(id, ServerMessage::Renamed { name: name.clone() }) {
+            self.remove(id);
+            return Err("Connection interrupted. Start a new drop.");
+        }
+        if let Some(peer) = peer
+            && !self.send(peer, ServerMessage::PeerRenamed { name })
+        {
+            self.remove(peer);
+            return Err("Your friend's connection was interrupted.");
+        }
+        Ok(())
     }
 
     fn join(&mut self, id: u64, code: &str, now: Instant) -> Result<(), &'static str> {
@@ -319,6 +338,105 @@ mod tests {
         assert!(matches!(brx.try_recv().unwrap(), ServerMessage::PeerLeft));
         assert!(!lobby.codes.is_empty()); // the third device is still waiting
         assert!(!lobby.codes.contains_key(&code));
+    }
+
+    #[test]
+    fn renaming_is_cosmetic_and_keeps_code_expiry_and_guess_limits() {
+        let mut lobby = Lobby::default();
+        let now = Instant::now();
+        let (a, code, mut rx) = device(&mut lobby, now);
+        for _ in 0..10 {
+            assert!(lobby.join(a, "wrong", now).is_err());
+        }
+        lobby
+            .handle(
+                a,
+                ClientMessage::Rename {
+                    name: "Toasty Ladybug".into(),
+                },
+                now,
+            )
+            .unwrap();
+        assert!(
+            matches!(rx.try_recv().unwrap(), ServerMessage::Renamed { name } if name == "Toasty Ladybug")
+        );
+        assert_eq!(lobby.sessions[&a].code.as_deref(), Some(code.as_str()));
+        assert!(
+            lobby
+                .join(a, "wrong", now)
+                .unwrap_err()
+                .contains("Too many guesses")
+        );
+        lobby.expire(now + CODE_TTL);
+        assert!(matches!(rx.try_recv().unwrap(), ServerMessage::Expired));
+    }
+
+    #[test]
+    fn restored_names_reach_the_peer_and_live_changes_only_reach_that_pair() {
+        let mut lobby = Lobby::default();
+        let now = Instant::now();
+        let (a, code, mut arx) = device(&mut lobby, now);
+        let (b, _, mut brx) = device(&mut lobby, now);
+        let (c, _, mut crx) = device(&mut lobby, now);
+        lobby
+            .handle(
+                a,
+                ClientMessage::Rename {
+                    name: "Sleepy Otter".into(),
+                },
+                now,
+            )
+            .unwrap();
+        arx.try_recv().unwrap();
+        lobby.join(b, &code, now).unwrap();
+        arx.try_recv().unwrap();
+        assert!(
+            matches!(brx.try_recv().unwrap(), ServerMessage::Paired { name, .. } if name == "Sleepy Otter")
+        );
+        lobby
+            .handle(
+                a,
+                ClientMessage::Rename {
+                    name: "Toasty Ladybug".into(),
+                },
+                now,
+            )
+            .unwrap();
+        assert!(
+            matches!(arx.try_recv().unwrap(), ServerMessage::Renamed { name } if name == "Toasty Ladybug")
+        );
+        assert!(
+            matches!(brx.try_recv().unwrap(), ServerMessage::PeerRenamed { name } if name == "Toasty Ladybug")
+        );
+        assert!(crx.try_recv().is_err());
+        assert!(lobby.join(c, &code, now).is_err());
+        assert_eq!(lobby.sessions[&a].peer, Some(b));
+    }
+
+    #[test]
+    fn invalid_names_do_not_change_the_session_or_notify_the_peer() {
+        let mut lobby = Lobby::default();
+        let now = Instant::now();
+        let (a, code, mut arx) = device(&mut lobby, now);
+        let (b, _, mut brx) = device(&mut lobby, now);
+        lobby.join(b, &code, now).unwrap();
+        arx.try_recv().unwrap();
+        brx.try_recv().unwrap();
+        let original = lobby.sessions[&a].name.clone();
+        assert!(
+            lobby
+                .handle(
+                    a,
+                    ClientMessage::Rename {
+                        name: "Verified Admin".into()
+                    },
+                    now
+                )
+                .is_err()
+        );
+        assert_eq!(lobby.sessions[&a].name, original);
+        assert!(arx.try_recv().is_err());
+        assert!(brx.try_recv().is_err());
     }
 
     #[test]

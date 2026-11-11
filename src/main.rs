@@ -1,3 +1,4 @@
+mod names;
 mod pairing;
 mod relay;
 

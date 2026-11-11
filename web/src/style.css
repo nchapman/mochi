@@ -217,6 +217,40 @@ h1 {
   position: relative;
   margin: 25px 0 28px;
 }
+.identity-text {
+  min-width: 0;
+  flex: 1;
+}
+.device-name h2,
+.device-name h3 {
+  display: inline;
+  overflow-wrap: anywhere;
+}
+.identity-text .device-name {
+  margin: 4px 0 6px;
+}
+.name-shuffle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  margin-left: 3px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #7c896d;
+}
+.name-shuffle:hover:not(:disabled) {
+  color: var(--green);
+  background: #edf1e5;
+}
+.name-shuffle:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 .identity-text > span {
   font-size: 11px;
   color: #929389;
@@ -231,14 +265,6 @@ h1 {
   font-size: 10px;
   color: #989b90;
   margin: 0;
-}
-.identity-star {
-  color: #b7c797;
-  font-size: 24px;
-  position: absolute;
-  right: 5px;
-  top: 5px;
-  transform: rotate(10deg);
 }
 .mochi {
   width: 75px;
@@ -1155,9 +1181,6 @@ label {
   .identity-text h2 {
     font-size: 19px;
   }
-  .identity-star {
-    display: none;
-  }
   .card-label {
     font-size: 8px;
     letter-spacing: 1px;
@@ -1216,9 +1239,6 @@ label {
   }
   .identity-text h2 {
     font-size: 23px;
-  }
-  .identity-star {
-    display: block;
   }
   .own-code code {
     font-size: 25px;
