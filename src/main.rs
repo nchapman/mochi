@@ -1,5 +1,7 @@
+mod logging;
 mod names;
 mod pairing;
+mod rate_limit;
 mod relay;
 
 use std::{
@@ -9,18 +11,20 @@ use std::{
 };
 
 use axum::{
-    Router,
+    Extension, Router,
     extract::{
-        ConnectInfo, State, WebSocketUpgrade,
+        ConnectInfo, Request, State, WebSocketUpgrade,
         ws::{Message, WebSocket},
     },
     http::{HeaderMap, StatusCode, Uri, header},
+    middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::get,
 };
 use clap::Parser;
 use futures_util::{SinkExt, StreamExt};
 use pairing::{ClientMessage, Lobby, ServerMessage};
+use rate_limit::{IpLimiter, Quota};
 use rust_embed::Embed;
 use tokio::sync::mpsc;
 
@@ -66,16 +70,48 @@ struct AppState {
     stun_url: String,
     relay: Option<relay::Relay>,
     connections: Arc<tokio::sync::Semaphore>,
+    admission: Mutex<HttpAdmission>,
+}
+
+#[derive(Clone, Copy)]
+struct ClientIp(IpAddr);
+
+struct HttpAdmission {
+    epoch: Instant,
+    requests: IpLimiter,
+    upgrades: IpLimiter,
+}
+
+impl Default for HttpAdmission {
+    fn default() -> Self {
+        Self {
+            epoch: Instant::now(),
+            requests: IpLimiter::new(
+                Quota {
+                    rate: 30,
+                    burst: 120,
+                },
+                Quota {
+                    rate: 500,
+                    burst: 2000,
+                },
+                8192,
+            ),
+            upgrades: IpLimiter::new(
+                Quota { rate: 2, burst: 30 },
+                Quota {
+                    rate: 50,
+                    burst: 200,
+                },
+                8192,
+            ),
+        }
+    }
 }
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "mochi=info,turn=error".into()),
-        )
-        .init();
+    logging::init();
     let options = Options::parse();
     if let Some(origin) = &options.origin {
         let uri: Uri = origin.parse()?;
@@ -108,6 +144,7 @@ async fn main() -> anyhow::Result<()> {
         stun_url: options.stun_url,
         relay,
         connections: Arc::new(tokio::sync::Semaphore::new(2048)),
+        admission: Mutex::default(),
     });
     let sweeper_state = state.clone();
     let sweeper = tokio::spawn(async move {
@@ -140,7 +177,50 @@ fn app(state: Arc<AppState>) -> Router {
         .route("/ws", get(upgrade))
         .route("/healthz", get(|| async { "ok" }))
         .fallback(asset)
+        .layer(middleware::from_fn_with_state(state.clone(), admit_http))
         .with_state(state)
+}
+
+async fn admit_http(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    mut request: Request,
+    next: Next,
+) -> Response {
+    // Local readiness probes need no forwarding headers. Proxy health requests
+    // deliberately share the proxy's budget; all other routes require valid XFF.
+    let ip = if request.uri().path() == "/healthz" {
+        addr.ip()
+    } else {
+        match client_ip(request.headers(), addr.ip(), &state.trusted_proxies) {
+            Ok(ip) => ip,
+            Err(()) => return StatusCode::BAD_REQUEST.into_response(),
+        }
+    };
+    let admission = {
+        let mut limits = state.admission.lock().unwrap();
+        let now = limits.epoch.elapsed();
+        limits.requests.allow(ip, now).and_then(|()| {
+            if request.uri().path() == "/ws" {
+                limits.upgrades.allow(ip, now)
+            } else {
+                Ok(())
+            }
+        })
+    };
+    if let Err(seconds) = admission {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            [
+                (header::RETRY_AFTER, seconds.to_string()),
+                (header::CACHE_CONTROL, "no-store".into()),
+            ],
+            "Too many requests. Try again shortly.",
+        )
+            .into_response();
+    }
+    request.extensions_mut().insert(ClientIp(ip));
+    next.run(request).await
 }
 
 fn allowed_origin(headers: &HeaderMap, configured: Option<&str>) -> bool {
@@ -191,16 +271,13 @@ fn client_ip(headers: &HeaderMap, peer: IpAddr, trusted: &[IpAddr]) -> Result<Ip
 
 async fn upgrade(
     State(state): State<Arc<AppState>>,
-    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Extension(ClientIp(ip)): Extension<ClientIp>,
     headers: HeaderMap,
     ws: WebSocketUpgrade,
 ) -> Response {
     if !allowed_origin(&headers, state.origin.as_deref()) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let Ok(ip) = client_ip(&headers, addr.ip(), &state.trusted_proxies) else {
-        return StatusCode::BAD_REQUEST.into_response();
-    };
     let Ok(permit) = state.connections.clone().try_acquire_owned() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
@@ -255,12 +332,13 @@ async fn connection(socket: WebSocket, state: Arc<AppState>, ip: IpAddr) {
                 Message::Text(json.to_string().into())
             },
             incoming = stream.next() => {
+                let Some(Ok(incoming)) = incoming else { break; };
+                if window.elapsed() >= Duration::from_secs(10) { window = Instant::now(); count = 0; }
+                count += 1;
+                if count > 150 { break; }
                 match incoming {
-                    Some(Ok(Message::Text(text))) => {
+                    Message::Text(text) => {
                         last_seen = Instant::now();
-                        if window.elapsed() >= Duration::from_secs(10) { window = Instant::now(); count = 0; }
-                        count += 1;
-                        if count > 150 { break; }
                         let result = match serde_json::from_str::<ClientMessage>(&text) {
                             Ok(message) => state.lobby.lock().unwrap().handle(id, message, Instant::now()),
                             Err(_) => Err("Unrecognized message. Refresh and try again."),
@@ -269,8 +347,8 @@ async fn connection(socket: WebSocket, state: Arc<AppState>, ip: IpAddr) {
                             && !state.lobby.lock().unwrap().send(id, ServerMessage::Error { message: message.into() }) { break; }
                         continue;
                     },
-                    Some(Ok(Message::Pong(_))) => { last_seen = Instant::now(); continue; },
-                    Some(Ok(Message::Ping(data))) => Message::Pong(data),
+                    Message::Pong(_) => { last_seen = Instant::now(); continue; },
+                    Message::Ping(data) => Message::Pong(data),
                     _ => break,
                 }
             },
@@ -309,10 +387,234 @@ async fn asset(uri: Uri) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::{body::Body, http::Method};
     use tokio_tungstenite::{
         connect_async,
-        tungstenite::{Message as WsMessage, client::IntoClientRequest},
+        tungstenite::{Error as WsError, Message as WsMessage, client::IntoClientRequest},
     };
+    use tower::ServiceExt;
+
+    fn test_state(trusted_proxies: Vec<IpAddr>) -> Arc<AppState> {
+        let state = Arc::new(AppState {
+            lobby: Mutex::default(),
+            origin: None,
+            trusted_proxies,
+            stun_url: String::new(),
+            relay: None,
+            connections: Arc::new(tokio::sync::Semaphore::new(10)),
+            admission: Mutex::default(),
+        });
+        // Freeze admission refill without changing the real network/heartbeat clocks.
+        state.admission.lock().unwrap().epoch = Instant::now() + Duration::from_secs(3600);
+        state
+    }
+
+    fn http_app(trusted: bool) -> Router {
+        let state = test_state(if trusted {
+            vec!["127.0.0.1".parse().unwrap()]
+        } else {
+            vec![]
+        });
+        state.admission.lock().unwrap().requests = IpLimiter::new(
+            Quota { rate: 1, burst: 2 },
+            Quota {
+                rate: 100,
+                burst: 100,
+            },
+            100,
+        );
+        app(state)
+    }
+
+    fn http_request(path: &str, forwarded: Option<&str>) -> Request {
+        let mut request = Request::builder()
+            .uri(path)
+            .extension(ConnectInfo("127.0.0.1:1234".parse::<SocketAddr>().unwrap()));
+        if let Some(ip) = forwarded {
+            request = request.header("x-forwarded-for", ip);
+        }
+        request.body(Body::empty()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn http_budget_covers_assets_missing_paths_health_and_bad_upgrades() {
+        for (path, status) in [
+            ("/", StatusCode::OK),
+            ("/missing", StatusCode::NOT_FOUND),
+            ("/healthz", StatusCode::OK),
+            ("/ws", StatusCode::BAD_REQUEST),
+        ] {
+            let router = http_app(false);
+            for _ in 0..2 {
+                assert_eq!(
+                    router
+                        .clone()
+                        .oneshot(http_request(path, None))
+                        .await
+                        .unwrap()
+                        .status(),
+                    status
+                );
+            }
+            let response = router.oneshot(http_request(path, None)).await.unwrap();
+            assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS, "{path}");
+            assert_eq!(response.headers()[header::RETRY_AFTER], "1");
+            assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        }
+        let router = http_app(false);
+        for _ in 0..2 {
+            let mut request = http_request("/healthz", None);
+            *request.method_mut() = Method::POST;
+            assert_eq!(
+                router.clone().oneshot(request).await.unwrap().status(),
+                StatusCode::METHOD_NOT_ALLOWED
+            );
+        }
+        assert_eq!(
+            router
+                .oneshot(http_request("/healthz", None))
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::TOO_MANY_REQUESTS
+        );
+    }
+
+    #[tokio::test]
+    async fn direct_clients_cannot_rotate_forwarding_headers_to_reset_http_budget() {
+        let router = http_app(false);
+        for ip in ["192.0.2.1", "192.0.2.2"] {
+            assert_eq!(
+                router
+                    .clone()
+                    .oneshot(http_request("/", Some(ip)))
+                    .await
+                    .unwrap()
+                    .status(),
+                StatusCode::OK
+            );
+        }
+        assert_eq!(
+            router
+                .clone()
+                .oneshot(http_request("/", Some("192.0.2.3")))
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::TOO_MANY_REQUESTS
+        );
+        let mut another = http_request("/", None);
+        another
+            .extensions_mut()
+            .insert(ConnectInfo("192.0.2.4:1234".parse::<SocketAddr>().unwrap()));
+        assert_eq!(
+            router.oneshot(another).await.unwrap().status(),
+            StatusCode::OK
+        );
+    }
+
+    #[tokio::test]
+    async fn trusted_proxy_http_identity_is_required_and_isolates_budgets() {
+        let router = http_app(true);
+        for forwarded in [None, Some("invalid")] {
+            assert_eq!(
+                router
+                    .clone()
+                    .oneshot(http_request("/", forwarded))
+                    .await
+                    .unwrap()
+                    .status(),
+                StatusCode::BAD_REQUEST
+            );
+        }
+        let mut duplicate = http_request("/", Some("192.0.2.1"));
+        duplicate
+            .headers_mut()
+            .append("x-forwarded-for", "192.0.2.2".parse().unwrap());
+        assert_eq!(
+            router.clone().oneshot(duplicate).await.unwrap().status(),
+            StatusCode::BAD_REQUEST
+        );
+        for _ in 0..2 {
+            assert_eq!(
+                router
+                    .clone()
+                    .oneshot(http_request("/", Some("192.0.2.1, 127.0.0.1")))
+                    .await
+                    .unwrap()
+                    .status(),
+                StatusCode::OK
+            );
+        }
+        assert_eq!(
+            router
+                .clone()
+                .oneshot(http_request("/", Some("192.0.2.1")))
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::TOO_MANY_REQUESTS
+        );
+        assert_eq!(
+            router
+                .clone()
+                .oneshot(http_request("/", Some("192.0.2.2")))
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::OK
+        );
+        assert_eq!(
+            router
+                .oneshot(http_request("/healthz", None))
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::OK
+        );
+    }
+
+    #[tokio::test]
+    async fn malformed_upgrades_have_a_separate_tighter_budget() {
+        let state = test_state(vec![]);
+        state.admission.lock().unwrap().upgrades = IpLimiter::new(
+            Quota { rate: 1, burst: 2 },
+            Quota {
+                rate: 100,
+                burst: 100,
+            },
+            100,
+        );
+        let router = app(state);
+        for _ in 0..2 {
+            assert_eq!(
+                router
+                    .clone()
+                    .oneshot(http_request("/ws", None))
+                    .await
+                    .unwrap()
+                    .status(),
+                StatusCode::BAD_REQUEST
+            );
+        }
+        assert_eq!(
+            router
+                .clone()
+                .oneshot(http_request("/ws", None))
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::TOO_MANY_REQUESTS
+        );
+        assert_eq!(
+            router
+                .oneshot(http_request("/", None))
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::OK
+        );
+    }
 
     #[test]
     fn checks_origin_without_trusting_forwarded_headers() {
@@ -381,15 +683,54 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn websocket_pairs_relays_and_cleans_up() {
-        let state = Arc::new(AppState {
-            lobby: Mutex::default(),
-            origin: None,
-            trusted_proxies: vec![],
-            stun_url: String::new(),
-            relay: None,
-            connections: Arc::new(tokio::sync::Semaphore::new(10)),
+    async fn websocket_control_flood_is_closed() {
+        let state = test_state(vec![]);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            axum::serve(
+                listener,
+                app(state).into_make_service_with_connect_info::<SocketAddr>(),
+            )
+            .await
+            .unwrap();
         });
+        let mut request = format!("ws://{addr}/ws").into_client_request().unwrap();
+        request
+            .headers_mut()
+            .insert(header::ORIGIN, format!("http://{addr}").parse().unwrap());
+        let (mut client, _) = connect_async(request).await.unwrap();
+        for _ in 0..160 {
+            if client.send(WsMessage::Pong(vec![].into())).await.is_err() {
+                break;
+            }
+        }
+        let closed = tokio::time::timeout(Duration::from_secs(3), async {
+            while let Some(Ok(message)) = client.next().await {
+                if matches!(message, WsMessage::Close(_)) {
+                    break;
+                }
+            }
+        })
+        .await;
+        server.abort();
+        assert!(
+            closed.is_ok(),
+            "control traffic must consume the message budget"
+        );
+    }
+
+    #[tokio::test]
+    async fn websocket_pairs_relays_and_cleans_up() {
+        let state = test_state(vec![]);
+        state.admission.lock().unwrap().upgrades = IpLimiter::new(
+            Quota { rate: 1, burst: 3 },
+            Quota {
+                rate: 100,
+                burst: 100,
+            },
+            100,
+        );
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let server = tokio::spawn(async move {
@@ -409,6 +750,10 @@ mod tests {
         assert!(connect_async(format!("ws://{addr}/ws")).await.is_err());
         let (mut a, _) = connect_async(request()).await.unwrap();
         let (mut b, _) = connect_async(request()).await.unwrap();
+        let Err(WsError::Http(rejected)) = connect_async(request()).await else {
+            panic!("successful and rejected handshakes must consume admission");
+        };
+        assert_eq!(rejected.status(), StatusCode::TOO_MANY_REQUESTS);
         async fn next(
             ws: &mut tokio_tungstenite::WebSocketStream<
                 tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,

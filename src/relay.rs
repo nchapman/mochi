@@ -16,6 +16,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::rate_limit::{IpLimiter, Quota};
 use anyhow::{Result, ensure};
 use async_trait::async_trait;
 use rand::{Rng, distr::Alphanumeric};
@@ -101,8 +102,8 @@ impl Relay {
         })
     }
 
-    /// Browser RTCIceServer credentials valid for 15 minutes. Expiration limits
-    /// authenticated requests; it is not a hard deadline for existing allocations.
+    /// Browser RTCIceServer credentials valid for new allocations for 15 minutes.
+    /// Existing allocations cache their key and can refresh past credential expiry.
     pub fn ice_server(&self) -> Result<serde_json::Value> {
         let (username, credential) =
             generate_long_term_credentials(&self.secret, Duration::from_secs(15 * 60))?;
@@ -120,8 +121,9 @@ impl Relay {
     }
 }
 
-// Listener-only admission: all request classes, including authenticated requests,
+// Listener-only admission: TURN requests, including authenticated requests,
 // can produce upstream stateful nonces. No attribute-based bypass is safe.
+// Binding requests never authenticate/create nonces and have a separate budget.
 // Over any T seconds: <= floor(40 + 5*T) requests globally and
 // <= floor(12 + T) per IP. Thus at most 18,040 nonce-producing requests/hour
 // (assuming at most one nonce per request). NAT clients share the IP budget.
@@ -148,7 +150,44 @@ impl Bucket {
     }
 }
 
+enum PacketKind {
+    Binding,
+    Request,
+    Data,
+}
+
+// Reject irrelevant classes and invalid framing before upstream parsing/logging.
+// Attribute validation and authentication remain the TURN implementation's job.
+fn packet_kind(packet: &[u8]) -> Option<PacketKind> {
+    if packet.len() < 4 {
+        return None;
+    }
+    let kind = u16::from_be_bytes([packet[0], packet[1]]);
+    let length = usize::from(u16::from_be_bytes([packet[2], packet[3]]));
+    if kind & 0xc000 == 0x4000 {
+        let end = 4 + length;
+        // UDP ChannelData may omit padding or pad to a four-byte boundary.
+        return (packet.len() == end || packet.len() == end.next_multiple_of(4))
+            .then_some(PacketKind::Data);
+    }
+    if packet.len() < 20
+        || kind & 0xc000 != 0
+        || packet[4..8] != [0x21, 0x12, 0xa4, 0x42]
+        || !length.is_multiple_of(4)
+        || packet.len() != 20 + length
+    {
+        return None;
+    }
+    match kind & 0x0110 {
+        0 if kind == 0x0001 => Some(PacketKind::Binding),
+        0 => Some(PacketKind::Request),
+        0x0010 if kind == 0x0016 => Some(PacketKind::Data), // Send indication
+        _ => None,
+    }
+}
+
 struct RequestAdmission {
+    binding: IpLimiter,
     global: Bucket,
     sources: HashMap<IpAddr, Bucket>,
     cleaned: Duration,
@@ -157,6 +196,17 @@ struct RequestAdmission {
 impl RequestAdmission {
     fn new(now: Duration) -> Self {
         Self {
+            binding: IpLimiter::new(
+                Quota {
+                    rate: 10,
+                    burst: 40,
+                },
+                Quota {
+                    rate: 100,
+                    burst: 200,
+                },
+                1024,
+            ),
             global: Bucket::new(40, now),
             sources: HashMap::new(),
             cleaned: now,
@@ -164,13 +214,11 @@ impl RequestAdmission {
     }
 
     fn allow(&mut self, packet: &[u8], ip: IpAddr, now: Duration) -> bool {
-        // STUN has a 20-byte header, top two type bits zero, and magic cookie.
-        // C0 is bit 4, C1 bit 8; only class 00 is a request.
-        if packet.len() < 20
-            || u16::from_be_bytes([packet[0], packet[1]]) & 0xc110 != 0
-            || packet[4..8] != [0x21, 0x12, 0xa4, 0x42]
-        {
-            return true;
+        match packet_kind(packet) {
+            Some(PacketKind::Binding) => return self.binding.allow(ip, now).is_ok(),
+            Some(PacketKind::Data) => return true,
+            Some(PacketKind::Request) => {}
+            None => return false,
         }
         // At most one bounded scan/minute, not a scan for every nonce/request.
         // Idle expiry exceeds the 12s full-refill interval, so cannot reset debt.
@@ -222,6 +270,7 @@ impl Conn for AdmissionConn {
         self.inner.recv(buf).await
     }
     async fn recv_from(&self, buf: &mut [u8]) -> Result<(usize, SocketAddr), webrtc_util::Error> {
+        let mut dropped = 0;
         loop {
             let (n, addr) = self.inner.recv_from(buf).await?;
             if self
@@ -232,8 +281,15 @@ impl Conn for AdmissionConn {
             {
                 return Ok((n, addr));
             }
-            // A flood must not monopolize an executor when the socket stays ready.
-            tokio::task::yield_now().await;
+            dropped += 1;
+            if dropped == 64 {
+                // Yielding alone leaves a reject-only flood continuously runnable.
+                // Admitted traffic resets the count; only reject bursts incur a pause.
+                tokio::time::sleep(Duration::from_millis(1)).await;
+                dropped = 0;
+            } else {
+                tokio::task::yield_now().await;
+            }
         }
     }
     async fn send(&self, buf: &[u8]) -> Result<usize, webrtc_util::Error> {
@@ -375,6 +431,40 @@ mod tests {
     }
 
     #[test]
+    fn admission_drops_irrelevant_and_malformed_packets() {
+        let mut limiter = RequestAdmission::new(Duration::ZERO);
+        let ip = "1.1.1.1".parse().unwrap();
+        for kind in [0x0103u16, 0x0113, 0x0017] {
+            let mut packet = request();
+            packet[..2].copy_from_slice(&kind.to_be_bytes());
+            assert!(!limiter.allow(&packet, ip, Duration::ZERO));
+        }
+        assert!(!limiter.allow(&[0x40, 0, 0, 9], ip, Duration::ZERO));
+        let mut truncated = request();
+        truncated[3] = 4;
+        assert!(!limiter.allow(&truncated, ip, Duration::ZERO));
+        assert!(!limiter.allow(b"garbage", ip, Duration::ZERO));
+    }
+
+    #[test]
+    fn binding_has_a_separate_budget_from_nonce_producing_requests() {
+        let mut limiter = RequestAdmission::new(Duration::ZERO);
+        let ip = "1.1.1.1".parse().unwrap();
+        let mut binding = request();
+        binding[1] = 1;
+        for _ in 0..40 {
+            assert!(limiter.allow(&binding, ip, Duration::ZERO));
+        }
+        assert!(!limiter.allow(&binding, ip, Duration::ZERO));
+        for _ in 0..12 {
+            assert!(limiter.allow(&request(), ip, Duration::ZERO));
+        }
+        assert!(!limiter.allow(&request(), ip, Duration::ZERO));
+        assert!(limiter.allow(&binding, ip, Duration::from_millis(100)));
+        assert!(!limiter.allow(&binding, ip, Duration::from_millis(100)));
+    }
+
+    #[test]
     fn admission_hour_ceiling() {
         let mut limiter = RequestAdmission::new(Duration::ZERO);
         let mut accepted = 0;
@@ -435,6 +525,42 @@ mod tests {
         assert_eq!(limiter.sources.len(), 1);
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn consecutive_rejections_cool_down_then_resume_data() {
+        let (receiver, sender) = webrtc_util::conn::conn_pipe::pipe();
+        let conn = AdmissionConn::new(Arc::new(receiver));
+        let mut buf = [0; 100];
+        let receiving = conn.recv_from(&mut buf);
+        tokio::pin!(receiving);
+        for _ in 0..64 {
+            sender.send(b"garbage").await.unwrap();
+            assert!(futures_util::poll!(receiving.as_mut()).is_pending());
+        }
+        let data = [0x40, 0, 0, 1, 7];
+        sender.send(&data).await.unwrap();
+        assert!(
+            futures_util::poll!(receiving.as_mut()).is_pending(),
+            "a reject-only burst must pause even when more packets are ready"
+        );
+        tokio::time::advance(Duration::from_millis(2)).await;
+        assert_eq!(receiving.await.unwrap().0, data.len());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn admitted_data_does_not_wait_for_a_cooldown() {
+        let (receiver, sender) = webrtc_util::conn::conn_pipe::pipe();
+        let conn = AdmissionConn::new(Arc::new(receiver));
+        let mut buf = [0; 100];
+        let data = [0x40, 0, 0, 1, 7];
+        let start = tokio::time::Instant::now();
+        for _ in 0..100 {
+            sender.send(&data).await.unwrap();
+            let (n, _) = conn.recv_from(&mut buf).await.unwrap();
+            assert_eq!(&buf[..n], &data);
+        }
+        assert_eq!(start.elapsed(), Duration::ZERO);
+    }
+
     #[tokio::test]
     async fn listener_drops_excess_then_delivers_data() {
         let socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
@@ -477,13 +603,14 @@ mod tests {
             assert!(limiter.allow(&p, ip, Duration::ZERO));
         }
         assert!(!limiter.allow(&p, ip, Duration::ZERO));
-        for typ in [0x0016u16, 0x0103, 0x0113, 0x4000] {
-            p[..2].copy_from_slice(&typ.to_be_bytes());
-            for _ in 0..100 {
-                assert!(limiter.allow(&p, ip, Duration::ZERO));
-            }
+        p[..2].copy_from_slice(&0x0016u16.to_be_bytes());
+        for _ in 0..10_000 {
+            assert!(limiter.allow(&p, ip, Duration::ZERO));
+            assert!(limiter.allow(&[0x40, 0, 0, 1, 7], ip, Duration::ZERO));
+            assert!(limiter.allow(&[0x40, 0, 0, 1, 7, 0, 0, 0], ip, Duration::ZERO));
         }
         assert!(limiter.allow(&[0x40, 0, 0, 0], ip, Duration::ZERO));
+        assert!(!limiter.allow(&request(), ip, Duration::ZERO));
     }
 
     #[test]
