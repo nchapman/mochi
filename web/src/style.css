@@ -65,7 +65,10 @@ button {
   padding: 0 48px;
 }
 .site-header {
-  height: 82px;
+  min-height: 82px;
+  padding: 18px 0;
+  margin-bottom: 28px;
+  gap: 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -73,6 +76,7 @@ button {
 }
 .wordmark {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 10px;
   font-size: 32px;
@@ -90,25 +94,13 @@ button {
   border-radius: 50%;
   background: #8ba579;
 }
-.intro {
-  text-align: center;
-  padding: 32px 0;
-}
-h1 {
-  font-size: clamp(40px, 5vw, 60px);
-  letter-spacing: -2.8px;
-  font-weight: 650;
-  line-height: 1.1;
-  margin: 0 0 14px;
-}
-.heading-period {
-  color: #91a879;
-}
-.intro p {
-  color: #85877d;
-  line-height: 1.8;
-  font-size: 14px;
+.header-description {
+  max-width: 320px;
   margin: 0;
+  color: #6f7864;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: right;
 }
 .drop-workspace {
   display: grid;
@@ -1103,12 +1095,8 @@ label {
   }
 }
 @media (min-width: 1400px) {
-  .intro {
-    padding-top: 40px;
-    padding-bottom: 36px;
-  }
   .site-header {
-    height: 90px;
+    min-height: 90px;
   }
 }
 @media (max-width: 900px) {
@@ -1145,21 +1133,17 @@ label {
     padding: 0 20px;
   }
   .site-header {
-    height: 68px;
+    min-height: 76px;
+    padding: 14px 0;
+    margin-bottom: 20px;
+    gap: 16px;
+  }
+  .header-description {
+    max-width: 190px;
+    font-size: 11px;
   }
   .wordmark {
     font-size: 28px;
-  }
-  .intro {
-    padding: 28px 0;
-  }
-  h1 {
-    font-size: 43px;
-    letter-spacing: -2px;
-  }
-  .intro p {
-    font-size: 12px;
-    line-height: 1.8;
   }
   .drop-workspace {
     grid-template-columns: 1fr;
@@ -1213,7 +1197,6 @@ label {
   color: #7b6944;
   margin: 3px 0;
 }
-.intro p,
 .code-hint,
 .identity-text p,
 .code-label span:last-child,

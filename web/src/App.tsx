@@ -186,15 +186,11 @@ export default function App() {
             mochi<span className="wordmark-dot">.</span>
           </span>
         </a>
+        <p className="header-description">
+          Send files between devices. No account needed.
+        </p>
       </header>
       <main>
-        <section className="intro">
-          <h1>
-            From here to there
-            <span className="heading-period">.</span>
-          </h1>
-          <p>Send files between devices. No account needed.</p>
-        </section>
         <section className="drop-workspace" aria-label="File sharing">
           <div className="device-card">
             <div className="card-label">

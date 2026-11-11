@@ -10,7 +10,7 @@ Inventory of the small messages before this cleanup, including state-dependent c
 4. **Receive is not save:** the receiver consents first, then explicitly saves files or a ZIP. Warn before replacing downloads.
 5. **Limits and privacy:** 20 files / 100 MB total; encrypted in transit, never stored on our server. Explain relay use in optional help, not another tagline.
 
-Keep one expressive headline: **From here to there.** Let the mochi characters and visual design supply the remaining personality. Everything else should explain a state, an action, a limit, or a consequence.
+Remove the hero headline. Use one explanation on the right side of the header: **Send files between devices. No account needed.** Let the mochi characters and visual design supply the personality. Everything else should explain a state, an action, a limit, or a consequence.
 
 ## Header and introduction
 
@@ -18,9 +18,9 @@ Keep one expressive headline: **From here to there.** Let the mochi characters a
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | “Little files. Big connections.”                                     | Remove: a second slogan.                                                              |
 | “A LITTLE FILE DROP”                                                 | Remove: repeats the product purpose.                                                  |
-| “From here. To there.”                                               | Use “From here to there.” as the one brand headline.                                  |
+| “From here. To there.”                                               | Remove the hero headline to put the workspace first.                                  |
 | “Your files, a little closer. Send them straight to another device.” | Replace with “Send files between devices.” Avoid implying every connection is direct. |
-| “No accounts. No cables. No big deal.”                               | Keep only “No account needed.” in the introduction.                                   |
+| “No accounts. No cables. No big deal.”                               | Keep only “No account needed.” in the header description.                             |
 | “How it works” header link                                           | Move to one optional disclosure below the workspace.                                  |
 
 ## Device and pairing card
@@ -97,12 +97,12 @@ Keep one expressive headline: **From here to there.** Let the mochi characters a
 
 | Existing message                                                                       | Decision                                                                                   |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| “Device to device”                                                                     | Remove the marketing section; the introduction already explains this.                      |
-| “Your file takes the direct route. No upload-and-wait detour.”                         | Remove: repeats the intro and is inaccurate when relayed.                                  |
+| “Device to device”                                                                     | Remove the marketing section; the header description already explains this.                |
+| “Your file takes the direct route. No upload-and-wait detour.”                         | Remove: repeats the header description and is inaccurate when relayed.                     |
 | “Private by nature”                                                                    | Remove the slogan.                                                                         |
 | “Encrypted in transit. Never stored on our server. Just passing through.”              | Keep only “Encrypted in transit. Never stored on our server.” as one visible privacy line. |
 | “Less is lovely”                                                                       | Remove.                                                                                    |
-| “No sign-ups, no apps to install. Just open, connect, and share.”                      | Remove: account-free sharing is already in the introduction.                               |
+| “No sign-ups, no apps to install. Just open, connect, and share.”                      | Remove: account-free sharing is already in the header description.                         |
 | “Some networks need a relay. When available, your file stays encrypted the whole way.” | Move a concise explanation to optional help: “Some connections use an encrypted relay.”    |
 | “A little less friction. A little more mochi.”                                         | Remove.                                                                                    |
 | “Made for the space between your devices”                                              | Remove.                                                                                    |
