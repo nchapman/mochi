@@ -1,5 +1,16 @@
 import { expect, type BrowserContext, type Page } from "@playwright/test";
-import { readFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  open,
+  readFile,
+  rm,
+  truncate,
+  writeFile,
+} from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { unzipSync } from "fflate";
 import { test, newDeviceContext } from "./fixtures";
 
@@ -24,7 +35,7 @@ async function pair(a: BrowserContext, b: BrowserContext) {
 
 async function choose(
   page: Page,
-  files: { name: string; mimeType: string; buffer: Buffer }[],
+  files: string[] | { name: string; mimeType: string; buffer: Buffer }[],
 ) {
   const event = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Choose files", exact: true }).click();
@@ -58,6 +69,9 @@ for (const relay of [false, true]) {
           relay ? "Encrypted · TURN relay" : "Encrypted · Direct connection",
           { exact: true },
         ),
+      ).toBeVisible();
+      await expect(
+        sender.getByText(`Up to 20 files · ${relay ? 100 : 250} MB total`),
       ).toBeVisible();
       const files = [
         {
@@ -162,6 +176,176 @@ for (const relay of [false, true]) {
     } finally {
       await a.close();
       await b.close();
+    }
+  });
+}
+
+async function fileHash(path: string): Promise<string> {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  return hash.digest("hex");
+}
+
+test("a 250 MB direct drop saves exact bytes and prepares its ZIP automatically", async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const directory = await mkdtemp(join(tmpdir(), "mochi-large-drop-"));
+  let a: BrowserContext | undefined;
+  let b: BrowserContext | undefined;
+  try {
+    a = await newDeviceContext(browser);
+    b = await newDeviceContext(browser);
+    const note = Buffer.from("A large direct drop.");
+    const largePath = join(directory, "large.bin");
+    const notePath = join(directory, "note.txt");
+    const size = 250 * 1024 * 1024 - note.length;
+    const file = await open(largePath, "w");
+    try {
+      await file.truncate(size);
+      await file.write(Buffer.from("start"), 0, 5, 0);
+      await file.write(Buffer.from("end"), 0, 3, size - 3);
+    } finally {
+      await file.close();
+    }
+    await writeFile(notePath, note);
+    const expectedHash = await fileHash(largePath);
+    await b.addInitScript(() => {
+      const getStats = RTCPeerConnection.prototype.getStats;
+      RTCPeerConnection.prototype.getStats = function (selector) {
+        if (sessionStorage.getItem("mochi-test-hide-stats"))
+          return Promise.resolve(new Map());
+        return getStats.call(this, selector);
+      };
+    });
+    const { sender, receiver } = await pair(a, b);
+    await expect(
+      sender.getByText("Up to 20 files · 250 MB total"),
+    ).toBeVisible();
+    await choose(sender, [largePath, notePath]);
+    const incoming = receiver.getByRole("region", { name: "Incoming drop" });
+    await receiver.evaluate(() =>
+      sessionStorage.setItem("mochi-test-hide-stats", "1"),
+    );
+    await incoming
+      .getByRole("button", { name: "Receive 2 files", exact: true })
+      .click();
+    await expect(receiver.getByRole("alert")).toContainText("100 MB in total");
+    await expect(incoming.getByRole("link")).toHaveCount(0);
+    await receiver.evaluate(() =>
+      sessionStorage.removeItem("mochi-test-hide-stats"),
+    );
+    await incoming
+      .getByRole("button", { name: "Receive 2 files", exact: true })
+      .click();
+    const individual = incoming.getByRole("link", {
+      name: "Download large.bin",
+      exact: true,
+    });
+    await expect(individual).toBeVisible({ timeout: 120_000 });
+    const saved = receiver.waitForEvent("download");
+    await individual.click();
+    expect(await fileHash((await (await saved).path())!)).toBe(expectedHash);
+    const archive = incoming.getByRole("link", {
+      name: "Download all (.zip)",
+      exact: true,
+    });
+    await expect(archive).toBeVisible({ timeout: 30_000 });
+    const zipped = receiver.waitForEvent("download");
+    await archive.click();
+    const entries = unzipSync(await readFile((await (await zipped).path())!));
+    expect(Object.keys(entries)).toEqual(["large.bin", "note.txt"]);
+    expect(entries["large.bin"].byteLength).toBe(size);
+    expect(
+      createHash("sha256").update(entries["large.bin"]).digest("hex"),
+    ).toBe(expectedHash);
+    expect(Buffer.from(entries["note.txt"])).toEqual(note);
+  } finally {
+    await a?.close();
+    await b?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+for (const relay of [false, true]) {
+  test(`${relay ? "relayed" : "direct"} size limits reject oversized drops before sending`, async ({
+    browser,
+  }) => {
+    const directory = await mkdtemp(join(tmpdir(), "mochi-limit-"));
+    let a: BrowserContext | undefined;
+    let b: BrowserContext | undefined;
+    try {
+      a = await newDeviceContext(browser);
+      b = await newDeviceContext(browser);
+      for (const context of [a, b])
+        await context.addInitScript((forceRelay) => {
+          if (!forceRelay) sessionStorage.setItem("mochi-test-hide-stats", "1");
+          const Original = RTCPeerConnection;
+          window.RTCPeerConnection = class extends Original {
+            constructor(config?: RTCConfiguration) {
+              super(
+                forceRelay
+                  ? { ...config, iceTransportPolicy: "relay" }
+                  : config,
+              );
+            }
+            override getStats(
+              selector?: MediaStreamTrack | null,
+            ): Promise<RTCStatsReport> {
+              const override = sessionStorage.getItem("mochi-test-hide-stats");
+              if (override === "stall") return new Promise(() => {});
+              if (override) return Promise.resolve(new Map());
+              return super.getStats(selector);
+            }
+          };
+        }, relay);
+      const { sender, receiver } = await pair(a, b);
+      const limit = relay ? 100 : 250;
+      if (!relay) {
+        await expect(
+          sender.getByText("Up to 20 files · 100 MB total"),
+        ).toBeVisible();
+        // Initial stats may lag the open data channel. The label must recover
+        // without requiring a file action to trigger another sample.
+        for (const page of [sender, receiver])
+          await page.evaluate(() =>
+            sessionStorage.removeItem("mochi-test-hide-stats"),
+          );
+      }
+      await expect(
+        sender.getByText(`Up to 20 files · ${limit} MB total`),
+      ).toBeVisible();
+      const path = join(directory, "too-large.bin");
+      await writeFile(path, "");
+      await truncate(path, limit * 1024 * 1024 + 1);
+      await choose(sender, [path]);
+      await expect(sender.getByRole("alert")).toContainText(
+        `${limit} MB in total`,
+      );
+      await expect(
+        receiver.getByRole("region", { name: "Incoming drop" }),
+      ).toHaveCount(0);
+      if (!relay) {
+        // A stale Direct label must not authorize a large drop or hang the UI if stats stall.
+        await sender.evaluate(() =>
+          sessionStorage.setItem("mochi-test-hide-stats", "stall"),
+        );
+        await truncate(path, 100 * 1024 * 1024 + 1);
+        await choose(sender, [path]);
+        await expect(sender.getByRole("alert")).toContainText(
+          "100 MB in total",
+        );
+        await expect(
+          sender.getByText("Up to 20 files · 100 MB total"),
+        ).toBeVisible();
+        await expect(
+          receiver.getByRole("region", { name: "Incoming drop" }),
+        ).toHaveCount(0);
+      }
+    } finally {
+      await a?.close();
+      await b?.close();
+      await rm(directory, { recursive: true, force: true });
     }
   });
 }

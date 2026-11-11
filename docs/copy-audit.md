@@ -8,7 +8,7 @@ Inventory of the small messages before this cleanup, including state-dependent c
 2. **What to do next:** connect with a code or QR, then choose or drop files.
 3. **Who is connected:** clear device names, remembered locally, and actual connection status.
 4. **Receive is not save:** the receiver consents first, then explicitly saves files or a ZIP. Warn before replacing downloads.
-5. **Limits and privacy:** 20 files / 100 MB total; encrypted in transit, never stored on our server. Show an “Encrypted” shield badge in the files header; explain relay use and server privacy in the how-it-works cards.
+5. **Limits and privacy:** 20 files / 100 MB total when relayed or undetermined, 250 MB when confirmed direct; encrypted in transit, never stored on our server. Show an “Encrypted” shield badge in the files header; explain relay use and server privacy in the how-it-works cards.
 
 Remove the hero headline. Use one explanation on the right side of the header: **Send files between devices. No account needed.** Let the mochi characters and visual design supply the personality. Everything else should explain a state, an action, a limit, or a consequence.
 
@@ -60,20 +60,20 @@ Remove the hero headline. Use one explanation on the right side of the header: *
 
 ## Sending card
 
-| Existing message                                          | Decision                                                     |
-| --------------------------------------------------------- | ------------------------------------------------------------ |
-| “MAKE THE LITTLE LEAP”                                    | Use “SEND FILES”.                                            |
-| “Good things come in files.”                              | Use “Connect your devices first”.                            |
-| “A photo, a document, a little something.”                | Remove.                                                      |
-| “Connect your devices to send it over.”                   | Remove: now covered by the heading.                          |
-| “Ready when you are.”                                     | Use “Drop files here”.                                       |
-| “Drop a few files here and let them hop over.”            | Remove: now covered by the heading.                          |
-| “Your friend gets the final say.”                         | Remove here; keep precise consent guidance on the receiver.  |
-| “A soft landing, right here.”                             | Use “Drop to send”.                                          |
-| “Any file type · Up to 20 files · 100 MB total”           | Keep the actionable limits: “Up to 20 files · 100 MB total”. |
-| “A tiny bridge to [name]”                                 | Remove: repeats the paired identity.                         |
-| “Waiting for a friendly connection”                       | Remove: repeats the disconnected send heading.               |
-| “Keep it little: each drop can be up to 100 MB in total.” | Use “Each drop can be up to 100 MB in total.”                |
+| Existing message                                          | Decision                                                                                       |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| “MAKE THE LITTLE LEAP”                                    | Use “SEND FILES”.                                                                              |
+| “Good things come in files.”                              | Use “Connect your devices first”.                                                              |
+| “A photo, a document, a little something.”                | Remove.                                                                                        |
+| “Connect your devices to send it over.”                   | Remove: now covered by the heading.                                                            |
+| “Ready when you are.”                                     | Use “Drop files here”.                                                                         |
+| “Drop a few files here and let them hop over.”            | Remove: now covered by the heading.                                                            |
+| “Your friend gets the final say.”                         | Remove here; keep precise consent guidance on the receiver.                                    |
+| “A soft landing, right here.”                             | Use “Drop to send”.                                                                            |
+| “Any file type · Up to 20 files · 100 MB total”           | Keep the actionable limits: “Up to 20 files · {limit} MB total”, reflecting the current route. |
+| “A tiny bridge to [name]”                                 | Remove: repeats the paired identity.                                                           |
+| “Waiting for a friendly connection”                       | Remove: repeats the disconnected send heading.                                                 |
+| “Keep it little: each drop can be up to 100 MB in total.” | Use “Each drop can be up to {limit} MB in total.”                                              |
 
 ## Transfer cards and ZIPs
 

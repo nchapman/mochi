@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FileTransfer, type Transfers } from "./transfer";
-import { normalizeCode } from "./protocol";
+import { normalizeCode, type ConnectionRoute } from "./protocol";
+import { readConnectionRoute } from "./connection-route";
 import { parsePairingInvite, type PairingInvite } from "./pairing-link";
 import {
   readDeviceName,
@@ -26,9 +27,7 @@ export function useDrop() {
   const nameRef = useRef(name);
   const [peer, setPeer] = useState("");
   const [status, setStatus] = useState<Status>("loading");
-  const [route, setRoute] = useState<"direct" | "relay" | "checking">(
-    "checking",
-  );
+  const [route, setRoute] = useState<ConnectionRoute>("checking");
   const [failure, setFailure] = useState<{
     message: string;
     source: ErrorSource;
@@ -39,6 +38,8 @@ export function useDrop() {
   const [joining, setJoining] = useState(false);
   const [transfers, setTransfers] = useState<Transfers>({});
   const engine = useRef<FileTransfer | null>(null);
+  const connection = useRef<RTCPeerConnection | null>(null);
+  const routeSample = useRef(0);
   const socket = useRef<WebSocket | null>(null);
   const pendingInvite = useRef<PairingInvite | null | undefined>(undefined);
 
@@ -47,6 +48,15 @@ export function useDrop() {
     setName(next);
     setNameRemembered(rememberDeviceName(next));
     setIdentity((current) => (current ? { ...current, name: next } : current));
+  };
+
+  const refreshRoute = async (pc: RTCPeerConnection) => {
+    const sample = ++routeSample.current;
+    const next = await readConnectionRoute(pc);
+    // A slower background sample must not overwrite a newer offer/accept check.
+    if (connection.current === pc && routeSample.current === sample)
+      setRoute(next);
+    return next;
   };
 
   useEffect(() => {
@@ -58,6 +68,7 @@ export function useDrop() {
     let disconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let connectionTimer: ReturnType<typeof setTimeout> | undefined;
     let joinTimer: ReturnType<typeof setTimeout> | undefined;
+    let routeTimer: ReturnType<typeof setTimeout> | undefined;
     const pendingCandidates: RTCIceCandidateInit[] = [];
     setIdentity(undefined);
     setPeer("");
@@ -94,6 +105,7 @@ export function useDrop() {
       clearTimeout(connectionTimer);
       clearTimeout(disconnectTimer);
       clearTimeout(joinTimer);
+      clearTimeout(routeTimer);
       connected = false;
       engine.current?.disconnect();
       channel?.close();
@@ -107,6 +119,18 @@ export function useDrop() {
       if (ws.readyState !== WebSocket.OPEN)
         throw new Error("Pairing connection lost. Start a new drop.");
       ws.send(JSON.stringify(message));
+    };
+    const updateRoute = async () => {
+      const current = pc;
+      if (!current || !alive || terminal) return;
+      clearTimeout(routeTimer);
+      await refreshRoute(current);
+      if (alive && !terminal && pc === current && connected) {
+        // Stats can lag channel opening, and selected ICE pairs can change
+        // without a connection-state event. Sample sequentially, not per packet.
+        clearTimeout(routeTimer);
+        routeTimer = setTimeout(() => void updateRoute(), 2000);
+      }
     };
     const bindChannel = (next: RTCDataChannel) => {
       if (channel) {
@@ -127,30 +151,7 @@ export function useDrop() {
         clearTimeout(connectionTimer);
         setStatus("connected");
         setError("");
-        void pc
-          ?.getStats()
-          .then((stats) => {
-            if (!alive || terminal) return;
-            stats.forEach((report) => {
-              if (
-                report.type === "transport" &&
-                report.selectedCandidatePairId
-              ) {
-                const pair = stats.get(report.selectedCandidatePairId);
-                const local = pair && stats.get(pair.localCandidateId);
-                const remote = pair && stats.get(pair.remoteCandidateId);
-                setRoute(
-                  local?.candidateType === "relay" ||
-                    remote?.candidateType === "relay"
-                    ? "relay"
-                    : "direct",
-                );
-              }
-            });
-          })
-          .catch(() => {
-            /* Route labeling is best-effort; never interrupt a transfer. */
-          });
+        void updateRoute();
       };
       next.onclose = () =>
         fail(
@@ -220,9 +221,11 @@ export function useDrop() {
                   );
                 }
               };
+              connection.current = pc;
               pc.ondatachannel = ({ channel }) => bindChannel(channel);
               pc.onconnectionstatechange = () => {
                 clearTimeout(disconnectTimer);
+                void updateRoute();
                 if (pc?.connectionState === "failed")
                   fail(
                     "These networks could not connect. Try another network or enable TURN on the server.",
@@ -344,8 +347,10 @@ export function useDrop() {
       clearTimeout(connectionTimer);
       clearTimeout(disconnectTimer);
       clearTimeout(joinTimer);
+      clearTimeout(routeTimer);
       engine.current?.dispose();
       engine.current = null;
+      connection.current = null;
       channel?.close();
       pc?.close();
       ws.close();
@@ -363,6 +368,24 @@ export function useDrop() {
         source,
       );
     }
+  };
+  const transferAction = async (
+    fn: (current: FileTransfer, route: ConnectionRoute) => void,
+  ) => {
+    const current = engine.current;
+    const pc = connection.current;
+    if (!current || pc?.connectionState !== "connected") {
+      setError("Connect your other device first.");
+      return;
+    }
+    const next = await refreshRoute(pc);
+    // A reset/disconnect while getStats is pending must not act on a new session.
+    if (engine.current !== current || connection.current !== pc) return;
+    if (pc.connectionState !== "connected") {
+      setError("The other device disconnected.");
+      return;
+    }
+    action(() => fn(current, next));
   };
   return {
     identity,
@@ -411,12 +434,13 @@ export function useDrop() {
         setJoining(true);
       }, "code"),
     offer: (files: File[]) =>
-      action(() => {
-        if (status !== "connected" || !engine.current)
-          throw new Error("Connect your other device first.");
-        engine.current.offer(files);
-      }),
-    accept: () => action(() => engine.current?.accept()),
+      transferAction((current, next) => current.offer(files, next)),
+    accept: () => {
+      const offered = transfers.incoming;
+      if (offered)
+        return transferAction((current, next) => current.accept(next, offered));
+      return undefined;
+    },
     decline: () => action(() => engine.current?.decline()),
     cancel: (direction: "incoming" | "outgoing") =>
       action(() => engine.current?.cancel(direction)),

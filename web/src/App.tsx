@@ -11,7 +11,7 @@ import {
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
-import { formatCode } from "./protocol";
+import { dropLimit, formatCode } from "./protocol";
 import { useDrop } from "./useDrop";
 import { PairingQr } from "./PairingQr";
 import { PairingCodeInput } from "./PairingCodeInput";
@@ -409,7 +409,8 @@ export default function App() {
                 }}
               />
               <span className="file-limit">
-                Up to 20 files <span>·</span> 100 MB total
+                Up to 20 files <span>·</span>{" "}
+                {dropLimit(drop.route) / 1024 / 1024} MB total
               </span>
             </div>
             <div className="transfer-list" aria-live="polite">

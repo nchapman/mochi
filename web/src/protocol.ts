@@ -1,7 +1,14 @@
-export const MAX_TOTAL_SIZE = 100 * 1024 * 1024;
+export const MAX_TOTAL_SIZE = 250 * 1024 * 1024;
+export const MAX_RELAY_SIZE = 100 * 1024 * 1024;
 export const MAX_FILES = 20;
 export const CHUNK_SIZE = 16 * 1024;
 export const HIGH_WATER = 1024 * 1024;
+
+export type ConnectionRoute = "direct" | "relay" | "checking";
+
+export function dropLimit(route: ConnectionRoute): number {
+  return route === "direct" ? MAX_TOTAL_SIZE : MAX_RELAY_SIZE;
+}
 
 export type FileDetails = { name: string; size: number; mime: string };
 export type Offer = {
@@ -10,9 +17,13 @@ export type Offer = {
   files: FileDetails[];
 };
 
-export function validateFiles(files: unknown): FileDetails[] {
+export function validateFiles(
+  files: unknown,
+  maxTotalSize = MAX_TOTAL_SIZE,
+): FileDetails[] {
   if (!Array.isArray(files) || files.length === 0 || files.length > MAX_FILES)
     throw new Error(`Choose between 1 and ${MAX_FILES} files per drop.`);
+  const limit = Math.min(maxTotalSize, MAX_TOTAL_SIZE);
   let total = 0;
   return files.map((file: unknown) => {
     if (!file || typeof file !== "object")
@@ -30,8 +41,10 @@ export function validateFiles(files: unknown): FileDetails[] {
     )
       throw new Error("Invalid file details.");
     total += f.size;
-    if (total > MAX_TOTAL_SIZE)
-      throw new Error("Each drop can be up to 100 MB in total.");
+    if (total > limit)
+      throw new Error(
+        `Each drop can be up to ${limit / 1024 / 1024} MB in total.`,
+      );
     return { name: safeFilename(f.name), size: f.size, mime: f.mime };
   });
 }

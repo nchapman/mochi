@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FileTransfer, type Transfers } from "./transfer";
-import { CHUNK_SIZE, MAX_TOTAL_SIZE, MAX_FILES, HIGH_WATER } from "./protocol";
+import {
+  CHUNK_SIZE,
+  MAX_TOTAL_SIZE,
+  MAX_RELAY_SIZE,
+  MAX_FILES,
+  HIGH_WATER,
+  dropLimit,
+  type ConnectionRoute,
+} from "./protocol";
 
 // The mocked boundary is the browser's ordered RTCDataChannel, not transfer internals.
 class Channel extends EventTarget {
@@ -123,6 +131,68 @@ describe("file-transfer protocol", () => {
       "100 MB in total",
     );
     expect(p.a.sent).toHaveLength(0);
+  });
+  it.each<ConnectionRoute>(["direct", "relay", "checking"])(
+    "enforces the %s drop limit before offering any files",
+    async (route) => {
+      const p = pair();
+      const file = new File([], "at-limit");
+      Object.defineProperty(file, "size", { value: dropLimit(route) });
+      expect(() =>
+        p.sender.offer([file, new File(["x"], "extra")], route),
+      ).toThrow("MB in total");
+      expect(p.a.sent).toHaveLength(0);
+      p.sender.offer([file], route);
+      await vi.waitFor(() => expect(p.received()?.size).toBe(dropLimit(route)));
+      expect(p.failure).not.toHaveBeenCalled();
+    },
+  );
+  it("rechecks the receiver's route before consent without discarding completed files", async () => {
+    const p = pair();
+    p.sender.offer([new File(["keep"], "keep.txt")]);
+    await vi.waitFor(() => expect(p.received()?.status).toBe("offered"));
+    p.receiver.accept();
+    await vi.waitFor(() => expect(p.sent()?.status).toBe("ready"));
+    const completed = p.completed();
+    const large = new File([], "large");
+    Object.defineProperty(large, "size", { value: MAX_RELAY_SIZE + 1 });
+    const slice = vi.spyOn(large, "slice");
+    p.sender.offer([large], "direct");
+    await vi.waitFor(() => expect(p.received()?.name).toBe("large"));
+    expect(() => p.receiver.accept("relay")).toThrow("100 MB");
+    expect(() => p.receiver.accept("checking")).toThrow("100 MB");
+    expect(p.received()?.status).toBe("offered");
+    expect(p.completed()).toBe(completed);
+    expect(slice).not.toHaveBeenCalled();
+    // Once accepted as direct, receiving is bounded by the accepted manifest,
+    // not a later route sample. Hold data in backpressure rather than allocating it.
+    p.a.bufferedAmount = HIGH_WATER + 1;
+    p.receiver.accept("direct");
+    await vi.waitFor(() => expect(p.sent()?.status).toBe("transferring"));
+    expect(p.received()?.status).toBe("transferring");
+    expect(p.completed()).toBeUndefined();
+  });
+  it("does not apply delayed consent to a replacement offer, even with a reused ID", async () => {
+    const p = pair();
+    const sendOffer = (name: string) =>
+      p.a.send(
+        JSON.stringify({
+          type: "offer_files",
+          id: "same-id",
+          files: [{ name, size: 0, mime: "" }],
+        }),
+      );
+    sendOffer("first");
+    await vi.waitFor(() => expect(p.received()?.name).toBe("first"));
+    const first = p.received();
+    p.receiver.decline();
+    sendOffer("second");
+    await vi.waitFor(() => expect(p.received()?.name).toBe("second"));
+    p.receiver.accept("direct", first);
+    expect(p.received()?.status).toBe("offered");
+    expect(
+      p.b.sent.map((message) => JSON.parse(message as string).type),
+    ).not.toContain("accept");
   });
   it("cancels a stack during backpressure without sending its remaining files", async () => {
     const p = pair();

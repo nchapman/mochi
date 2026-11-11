@@ -56,7 +56,7 @@ describe("transfer boundary validation", () => {
           ],
         }),
       ),
-    ).toThrow("100 MB in total");
+    ).toThrow("250 MB in total");
     expect(
       parseControl(
         JSON.stringify({

@@ -14,6 +14,7 @@ const file = (name: string, content = "") => ({
   blob: new Blob([content]),
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -62,6 +63,29 @@ describe("local ZIP", () => {
     expect(Object.keys(unzipSync(await buildArchive([])))).toEqual([]);
   });
 
+  it("reads large Blobs in bounded pieces when whole-Blob reads fail", async () => {
+    const bytes = Uint8Array.from(
+      { length: 5 * 1024 * 1024 + 7 },
+      (_, index) => index % 251,
+    );
+    const arrayBuffer = Blob.prototype.arrayBuffer;
+    vi.spyOn(Blob.prototype, "arrayBuffer").mockImplementation(function (
+      this: Blob,
+    ) {
+      if (this.size > 4 * 1024 * 1024)
+        return Promise.reject(
+          new DOMException("Read buffer exceeded", "NotReadableError"),
+        );
+      return arrayBuffer.call(this);
+    });
+    const entries = unzipSync(
+      await buildArchive([{ name: "large.bin", blob: new Blob([bytes]) }]),
+    );
+    expect(Buffer.from(entries["large.bin"]).equals(Buffer.from(bytes))).toBe(
+      true,
+    );
+  });
+
   it("reserves existing suffixes and avoids case-insensitive overwrites", async () => {
     const names = ["a.txt", "a.txt", "a (2).txt", "A.TXT", "a (3).txt"];
     const unique = uniqueArchiveNames(names);
@@ -97,7 +121,7 @@ describe("local ZIP", () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it("validates count and size boundaries without allocating 100 MiB", async () => {
+  it("validates count and size boundaries without allocating 250 MiB", async () => {
     const blob = new Blob();
     Object.defineProperty(blob, "size", { value: MAX_TOTAL_SIZE });
     expect(() => validateArchiveFiles([{ name: "big", blob }])).not.toThrow();
@@ -112,7 +136,11 @@ describe("local ZIP", () => {
     await expect(
       buildArchive(Array.from({ length: MAX_FILES + 1 }, () => file("empty"))),
     ).rejects.toThrow("many");
-    await expect(buildArchive([{ name: "big", blob }])).rejects.toThrow("size");
+    const mismatch = new Blob(["x"]);
+    Object.defineProperty(mismatch, "size", { value: 2 });
+    await expect(
+      buildArchive([{ name: "bad", blob: mismatch }]),
+    ).rejects.toThrow("size");
   });
 });
 

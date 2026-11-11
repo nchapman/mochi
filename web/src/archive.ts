@@ -88,11 +88,20 @@ export async function buildArchive(
   const entries: Zippable = Object.create(null);
   let total = 0;
   for (let index = 0; index < files.length; index++) {
-    const buffer = await files[index].blob.arrayBuffer();
-    total += buffer.byteLength;
-    if (buffer.byteLength !== files[index].blob.size || total > MAX_TOTAL_SIZE)
-      throw new Error("Invalid ZIP file size.");
-    entries[names[index]] = new Uint8Array(buffer);
+    const blob = files[index].blob;
+    total += blob.size;
+    if (total > MAX_TOTAL_SIZE) throw new Error("Invalid ZIP file size.");
+    const bytes = new Uint8Array(blob.size);
+    // WebKit can fail large whole-Blob reads in workers at its deferred-load
+    // buffer limit. Small sequential reads keep automatic ZIPs working there.
+    const readSize = 4 * 1024 * 1024;
+    for (let offset = 0; offset < bytes.length; offset += readSize) {
+      const buffer = await blob.slice(offset, offset + readSize).arrayBuffer();
+      if (buffer.byteLength !== Math.min(readSize, bytes.length - offset))
+        throw new Error("Invalid ZIP file size.");
+      bytes.set(new Uint8Array(buffer), offset);
+    }
+    entries[names[index]] = bytes;
   }
   return zipSync(entries, { level: 0 });
 }

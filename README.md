@@ -128,10 +128,11 @@ These process-local token buckets allow short bursts and refill continuously. Th
 
 ## Intentional first-version limits
 
-- **Up to 20 files and 100 MiB total per drop**, with one outgoing and one incoming drop at a time. The UI calls this 100 MB. Received files are assembled in browser memory. Preparing a ZIP uses additional memory, so peak memory can be several times the drop size. This is not a streaming-to-disk implementation.
-- ZIPs are prepared locally in a dedicated worker, without compression to avoid wasting time on already-compressed photos/videos. No file contents are uploaded to an archive service. ZIP download names include the receiver's local date and time, such as `mochi-2026-05-31_14-32-08.zip`. Archive paths are flattened and duplicate filenames receive unique suffixes; originals remain individually downloadable.
+- **Up to 20 files per drop: 250 MiB total on confirmed direct connections, 100 MiB on relayed or undetermined routes**, with one outgoing and one incoming drop at a time. The UI labels these as MB and shows the current limit. Both offering and accepting sample the selected ICE route afresh; missing, failed, or timed-out stats never authorize the higher limit. Accepted transfers can finish if the route subsequently changes. These browser limits are not server-enforced TURN bandwidth quotas.
+- Received files are assembled in browser memory. ZIPs still prepare automatically for multi-file drops, including larger direct drops. Preparing a ZIP uses additional memory, so peak memory can be several times the drop size. This is not a streaming-to-disk implementation; desktop browser coverage does not establish memory reliability on every phone.
+- ZIPs are prepared locally in a dedicated worker, without compression to avoid wasting time on already-compressed photos/videos. Large Blobs are read in small pieces to avoid WebKit's whole-Blob read buffering failures; the complete archive is still built in memory. No file contents are uploaded to an archive service. ZIP download names include the receiver's local date and time, such as `mochi-2026-05-31_14-32-08.zip`. Archive paths are flattened and duplicate filenames receive unique suffixes; originals remain individually downloadable.
 - One completed drop is retained alongside the next offer. An offer or refusal never removes it. Save it before explicitly choosing **Receive & replace** for the next stack, or starting a new drop. Completed downloads survive a peer disconnect, but not a refresh/closed tab.
-- Refresh both devices after upgrading from the original single-file protocol. Old and new open tabs do not interoperate; save any pending downloads before refreshing.
+- Keep both devices on the current app version; older clients reject drops above 100 MiB. Refresh both devices after upgrading from the original single-file protocol. Old and new open tabs do not interoperate; save any pending downloads before refreshing.
 - No resumable transfers, directory transfers, queued drops, background mobile transfers, automatic nearby discovery, or cross-network availability guarantee.
 - Offers time out after five minutes; stalled transfers cancel after one minute. Browser suspension/locking can interrupt transfers.
 - Plain HTTP/WebSocket listener; HTTPS termination is external. TURN is opt-in and UDP-only.
@@ -149,7 +150,7 @@ mise run build                  # Release binary with embedded UI
 
 `tsconfig.json` is the source of truth for TypeScript linting across the app, unit tests, browser tests, and tool configs. `mise run lint` (or `npm run lint`) runs the compiler without emitting files: strict type checks, unused locals/parameters, missing returns, switch fallthrough, explicit overrides, and Vite-compatible module checks. Builds run the same lint command, so `mise run check` includes it too. Prettier handles formatting separately; no additional JavaScript linting framework is needed.
 
-The browser tests start their own server on port 3100 and local-only TURN on UDP 3479 / 49300–49399. They verify the actual file-picker flow, byte-for-byte multi-chunk and empty-file downloads, mixed file stacks, individual and ZIP downloads (including duplicate and Unicode filenames), drop size/count limits, forced relay, direct ICE, refusal, reused codes, real QR-image decoding and automatic pairing, invalid invite recovery, remembered names, live name changes, blocked browser storage, connecting/connected states, and mobile layout. WebKit coverage targets the Safari engine because this is intended for sharing with phones; desktop automation is not a substitute for testing actual iOS lifecycle restrictions. Tests use separate browser contexts, but run on one host: real cross-network NAT traversal still needs deployment testing.
+The browser tests start their own server on port 3100 and local-only TURN on UDP 3479 / 49300–49399. They verify the actual file-picker flow, byte-for-byte multi-chunk and empty-file downloads, mixed file stacks, individual and ZIP downloads (including duplicate and Unicode filenames), route-aware size/count limits, a complete 250 MiB direct drop with individual and automatic ZIP downloads, forced relay, direct ICE, refusal, reused codes, real QR-image decoding and automatic pairing, invalid invite recovery, remembered names, live name changes, blocked browser storage, connecting/connected states, and mobile layout. WebKit coverage targets the Safari engine because this is intended for sharing with phones; desktop automation is not a substitute for testing actual iOS lifecycle restrictions. Tests use separate browser contexts, but run on one host: real cross-network NAT traversal still needs deployment testing.
 
 ### Layout
 
@@ -160,6 +161,7 @@ src/relay.rs          Optional STUN/TURN with admission and filtered destination
 src/rate_limit.rs     Bounded token buckets and per-IP admission
 src/logging.rs        Logging setup and TURN log-volume cap
 web/src/useDrop.ts    Browser pairing and WebRTC lifecycle
+web/src/connection-route.ts  Conservative ICE route classification for drop limits
 web/src/transfer.ts   Stack consent, chunking, flow control, download lifecycle
 web/src/TransferCard.tsx  Receive/review and individual download UI
 web/src/archive.ts   Bounded ZIP creation and safe unique filenames
