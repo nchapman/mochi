@@ -188,7 +188,8 @@ export default function App() {
           </span>
         </a>
         <p className="header-description">
-          Send files between devices. No account needed.
+          <span>Send files between devices.</span>{" "}
+          <span>No account needed.</span>
         </p>
       </header>
       <main>

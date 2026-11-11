@@ -17,6 +17,15 @@ for (const width of [1280, 800, 390, 320]) {
       { exact: true },
     );
     await expect(description).toBeVisible();
+    for (const sentence of [
+      "Send files between devices.",
+      "No account needed.",
+    ]) {
+      await expect(description.getByText(sentence, { exact: true })).toHaveCSS(
+        "display",
+        width <= 650 ? "block" : "inline",
+      );
+    }
     const logoBox = (await header
       .getByRole("link", { name: "Mochi home" })
       .boundingBox())!;
