@@ -110,9 +110,6 @@ h1 {
   font-size: 14px;
   margin: 0;
 }
-.mobile-break {
-  display: none;
-}
 .drop-workspace {
   display: grid;
   grid-template-columns: 1fr 1.24fr;

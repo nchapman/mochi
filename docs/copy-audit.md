@@ -10,7 +10,7 @@ Inventory of the small messages before this cleanup, including state-dependent c
 4. **Receive is not save:** the receiver consents first, then explicitly saves files or a ZIP. Warn before replacing downloads.
 5. **Limits and privacy:** 20 files / 100 MB total; encrypted in transit, never stored on our server. Explain relay use in optional help, not another tagline.
 
-Keep one expressive headline: **From here. To there.** Let the mochi characters and visual design supply the remaining personality. Everything else should explain a state, an action, a limit, or a consequence.
+Keep one expressive headline: **From here to there.** Let the mochi characters and visual design supply the remaining personality. Everything else should explain a state, an action, a limit, or a consequence.
 
 ## Header and introduction
 
@@ -18,7 +18,7 @@ Keep one expressive headline: **From here. To there.** Let the mochi characters 
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | “Little files. Big connections.”                                     | Remove: a second slogan.                                                              |
 | “A LITTLE FILE DROP”                                                 | Remove: repeats the product purpose.                                                  |
-| “From here. To there.”                                               | Keep as the one brand headline.                                                       |
+| “From here. To there.”                                               | Use “From here to there.” as the one brand headline.                                  |
 | “Your files, a little closer. Send them straight to another device.” | Replace with “Send files between devices.” Avoid implying every connection is direct. |
 | “No accounts. No cables. No big deal.”                               | Keep only “No account needed.” in the introduction.                                   |
 | “How it works” header link                                           | Move to one optional disclosure below the workspace.                                  |

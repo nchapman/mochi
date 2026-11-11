@@ -190,8 +190,7 @@ export default function App() {
       <main>
         <section className="intro">
           <h1>
-            From here.
-            <br className="mobile-break" /> To there
+            From here to there
             <span className="heading-period">.</span>
           </h1>
           <p>Send files between devices. No account needed.</p>

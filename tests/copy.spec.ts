@@ -11,7 +11,7 @@ for (const width of [1280, 390]) {
       "·····-·····",
     );
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "From here. To there.",
+      "From here to there.",
     );
     await expect(
       page.getByText("Send files between devices. No account needed.", {
