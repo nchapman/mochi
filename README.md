@@ -5,6 +5,7 @@ A little file drop. A Rust server, an embedded React app, and a direct WebRTC co
 - Cute device names from 4,096 combinations, remembered in this browser, with a subtle shuffle button.
 - A 10-character, single-use pairing code, or scan a QR to connect automatically. No accounts or file uploads.
 - A clear two-device connection view with name-derived mochi avatars: soft colors, expressions, and tiny sprouts or sparkles. Each name looks the same on both screens.
+- Soft light and dark themes that follow your device's appearance, including live changes without interrupting a drop.
 - Select or drop up to 20 files as a stack. Review, **Receive files**, then save individually or **Download all (.zip)**.
 - Receiving never starts a download automatically; the file list and total size make each step explicit.
 - Encrypted, reliable, ordered WebRTC data channels with progress, backpressure, cancellation, and receiver consent.

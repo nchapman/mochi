@@ -1,0 +1,255 @@
+/* Follow the system preference without storing another setting or flashing a light page. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --green: #b5cc98;
+    --line: #394338;
+    --dark-page: #181c19;
+    --dark-surface: #222822;
+    --dark-send: #252d25;
+    --dark-inset: #1b211c;
+    --dark-raised: #303c2c;
+    --dark-text: #e8ebdf;
+    --dark-secondary: #b0baa8;
+    --dark-muted: #9ba992;
+    --dark-control-border: #65745c;
+    --dark-button-text: #202b1b;
+    --dark-hover: #c6dba9;
+    --dark-warning-bg: #352f23;
+    --dark-warning-border: #65563a;
+    --dark-warning-text: #dfc394;
+    color: var(--dark-text);
+    background: var(--dark-page);
+  }
+
+  ::selection {
+    color: var(--dark-text);
+    background: #4c603e;
+  }
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible {
+    outline-color: var(--green);
+  }
+  .wordmark-dot,
+  .how-icon,
+  .name-shuffle,
+  .icon-button,
+  .file-stack li > svg,
+  .success-icon {
+    color: var(--green);
+  }
+  .live-dot {
+    background: var(--green);
+  }
+  .header-description,
+  .identity-text > span,
+  .identity-text p,
+  .code-label,
+  .code-label span:last-child,
+  .code-hint,
+  label,
+  .file-limit,
+  .how-steps p,
+  .connection-device > span,
+  .device-connection .connection-detail,
+  .connection-detail,
+  .transfer-status,
+  .receive-hint,
+  .stack-file-details > span,
+  .file-details span,
+  .text-button {
+    color: var(--dark-secondary);
+  }
+  .card-label,
+  .step,
+  .or-divider {
+    color: var(--dark-muted);
+  }
+  .device-card,
+  .send-card {
+    border-color: var(--line);
+    box-shadow: 0 6px 20px #00000014;
+  }
+  .device-card {
+    background: var(--dark-surface);
+  }
+  .send-card {
+    background: var(--dark-send);
+  }
+  .step {
+    border-color: var(--line);
+  }
+  .status-pill,
+  .paired-icon,
+  .connection-bridge > span {
+    background: var(--dark-raised);
+    color: var(--green);
+    border-color: var(--dark-control-border);
+  }
+  .status-pill.offline,
+  .paired-icon.ended,
+  .notice {
+    background: var(--dark-warning-bg);
+    color: var(--dark-warning-text);
+    border-color: var(--dark-warning-border);
+  }
+  .offline .live-dot {
+    background: var(--dark-warning-text);
+  }
+  .name-shuffle:hover:not(:disabled),
+  .icon-button:hover,
+  .qr-toggle:hover,
+  .file-download:hover,
+  .button.secondary:hover {
+    background: var(--dark-raised);
+  }
+
+  /* Keep the name-derived pastel characters, but nest them in quieter tiles. */
+  .mochi:not(.small) {
+    background: color-mix(
+      in srgb,
+      var(--mochi-background, #e8eddd) 22%,
+      var(--dark-surface)
+    );
+  }
+  .mochi:not(.small) .mochi-shadow {
+    background: color-mix(
+      in srgb,
+      var(--mochi-shadow, #d3dcc3) 35%,
+      var(--dark-inset)
+    );
+  }
+
+  .own-code,
+  .qr-toggle,
+  .join-row input {
+    background: var(--dark-inset);
+    border-color: var(--dark-control-border);
+  }
+  .join-row input {
+    color: var(--dark-text);
+  }
+  .join-row input::placeholder {
+    color: var(--dark-muted);
+  }
+  .qr-panel {
+    background: var(--dark-inset);
+    border-color: var(--line);
+  }
+  /* The QR itself retains its white quiet zone for reliable camera scanning. */
+  .qr-panel > svg {
+    border-radius: 6px;
+  }
+  .qr-panel p {
+    color: var(--dark-secondary);
+  }
+  .qr-panel .qr-warning,
+  .replacement-warning {
+    color: var(--dark-warning-text);
+    border-color: var(--line);
+  }
+  .or-divider:before,
+  .or-divider:after {
+    background: var(--line);
+  }
+  .button,
+  .choose-button {
+    color: var(--dark-button-text);
+    background: var(--green);
+    border-color: var(--green);
+  }
+  .button:hover:not(:disabled) {
+    background: var(--dark-hover);
+    border-color: var(--dark-hover);
+  }
+  .button.secondary {
+    background: transparent;
+    color: var(--green);
+    border-color: var(--dark-control-border);
+  }
+  .button.secondary:hover:not(:disabled) {
+    background: var(--dark-raised);
+    border-color: var(--green);
+  }
+  .drop-zone {
+    border-color: #495540;
+  }
+  .drop-zone.available {
+    border-color: var(--dark-control-border);
+  }
+  .drop-zone.dragging {
+    background: var(--dark-raised);
+    border-color: var(--green);
+  }
+  .file-sheet {
+    background: #46533e;
+    border-color: #68795a;
+    box-shadow: 3px 6px 0 #1b231b;
+  }
+  .file-fold {
+    background: #58694c;
+    border-color: #68795a;
+  }
+  .file-sheet > span {
+    background: #a4ba8b;
+  }
+  .file-bubble {
+    background: var(--green);
+    color: var(--dark-button-text);
+    border-color: var(--dark-send);
+  }
+  .float-spark {
+    color: #a4ba8b;
+  }
+  .float-dot {
+    background: #68795a;
+  }
+  .connection-bridge {
+    border-color: var(--dark-control-border);
+  }
+  .connection-bridge > span {
+    box-shadow: 0 0 0 5px var(--dark-surface);
+  }
+  .is-connecting .connection-bridge {
+    border-color: var(--line);
+  }
+  .is-connecting .connection-bridge > span {
+    color: var(--dark-secondary);
+    background: var(--dark-inset);
+    border-color: var(--line);
+  }
+  .is-connecting .connection-status h2 {
+    color: var(--dark-secondary);
+  }
+  .transfer-card {
+    background: var(--dark-surface);
+    border-color: var(--line);
+  }
+  .incoming-offer {
+    border-color: var(--dark-control-border);
+    box-shadow: 0 3px 0 var(--dark-inset);
+  }
+  .file-stack,
+  .file-stack li + li {
+    background: var(--dark-inset);
+    border-color: var(--line);
+  }
+  .file-download {
+    border-color: var(--dark-control-border);
+  }
+  .file-icon {
+    background: var(--dark-raised);
+    color: var(--green);
+  }
+  .transfer-card progress {
+    background: var(--dark-inset);
+    accent-color: var(--green);
+  }
+  .transfer-card progress::-webkit-progress-bar {
+    background: var(--dark-inset);
+  }
+  .transfer-card progress::-webkit-progress-value {
+    background: var(--green);
+  }
+}
