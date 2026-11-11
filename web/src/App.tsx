@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
+  ArrowDownToLine,
   ArrowRight,
   Check,
   Copy,
@@ -339,8 +340,11 @@ export default function App() {
           >
             <div className="card-label">
               <span className="step">02</span> SEND FILES{" "}
-              <span className="tiny-arrow" aria-hidden="true">
-                ↗
+              <span
+                className="status-pill"
+                title="Files are encrypted in transit"
+              >
+                <ShieldCheck size={12} aria-hidden="true" /> Encrypted
               </span>
             </div>
             <div
@@ -451,33 +455,39 @@ export default function App() {
             )}
           </div>
         )}
-        <footer className="sharing-notes">
-          <p className="privacy-note">
-            <ShieldCheck size={15} aria-hidden="true" />
-            <span>Encrypted in transit. Never stored on our server.</span>
-          </p>
-          <details className="sharing-help" id="how-it-works">
-            <summary>How it works</summary>
-            <ol>
-              <li>
-                Open Mochi on both devices. Enter the other device's code or
-                scan its QR to connect.
-              </li>
-              <li>
-                Choose files or drag them into the send area. Either device can
-                send.
-              </li>
-              <li>
-                On the other device, receive the files, then save them
-                individually or download a ZIP.
-              </li>
-            </ol>
-            <p>
-              Keep the receiving page open until you've saved your files. Some
-              connections use an encrypted relay.
-            </p>
-          </details>
-        </footer>
+        <section
+          className="how-it-works"
+          id="how-it-works"
+          aria-label="How it works"
+        >
+          <ol className="how-steps" role="list">
+            <li>
+              <Link2 className="how-icon" size={19} aria-hidden="true" />
+              <h3>Connect your devices</h3>
+              <p>Pair with a code or QR. Either device can send.</p>
+            </li>
+            <li>
+              <ShieldCheck className="how-icon" size={19} aria-hidden="true" />
+              <h3>Send securely</h3>
+              <p>
+                Choose or drop files. Encrypted even through a relay, never
+                stored on our server.
+              </p>
+            </li>
+            <li>
+              <ArrowDownToLine
+                className="how-icon"
+                size={19}
+                aria-hidden="true"
+              />
+              <h3>Receive &amp; save</h3>
+              <p>
+                Receive files, then save individually or as a ZIP. Keep the
+                receiving page open until saved.
+              </p>
+            </li>
+          </ol>
+        </section>
       </main>
     </div>
   );

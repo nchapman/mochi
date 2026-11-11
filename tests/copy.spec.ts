@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { test } from "./fixtures";
 
 for (const width of [1280, 800, 390, 320]) {
-  test(`keeps essential guidance visible and extra help optional at ${width}px`, async ({
+  test(`shows the encryption badge and three how-it-works cards at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 });
@@ -33,10 +33,13 @@ for (const width of [1280, 800, 390, 320]) {
     await expect(
       page.getByText("Up to 20 files", { exact: false }),
     ).toContainText("100 MB total");
-    const privacy = page.getByText(
-      "Encrypted in transit. Never stored on our server.",
-      { exact: true },
-    );
+    const encrypted = page.locator(".send-card .status-pill");
+    await expect(encrypted).toHaveText("Encrypted");
+    await expect(encrypted).toBeVisible();
+    await expect(encrypted.locator("svg")).toHaveCount(1);
+    const privacy = page.getByText("never stored on our server.", {
+      exact: false,
+    });
     await expect(privacy).toHaveCount(1);
     await expect(privacy).toBeVisible();
     await expect(
@@ -45,10 +48,25 @@ for (const width of [1280, 800, 390, 320]) {
     await expect(
       page.getByRole("button", { name: "Choose files", exact: true }),
     ).toBeDisabled();
-    const summary = page.locator("summary").filter({ hasText: "How it works" });
-    const steps = page.locator("#how-it-works ol");
-    await expect(summary).toHaveCount(1);
-    await expect(steps).not.toBeVisible();
+    const help = page.getByRole("region", {
+      name: "How it works",
+      exact: true,
+    });
+    const cards = help.getByRole("listitem");
+    await expect(help).toBeVisible();
+    await expect(cards).toHaveCount(3);
+    await expect(help.getByRole("heading")).toHaveText([
+      "Connect your devices",
+      "Send securely",
+      "Receive & save",
+    ]);
+    await expect(help).toContainText(
+      "Receive files, then save individually or as a ZIP.",
+    );
+    await expect(help).toContainText(
+      "Keep the receiving page open until saved.",
+    );
+    await expect(help).toContainText("Encrypted even through a relay");
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -67,28 +85,26 @@ for (const width of [1280, 800, 390, 320]) {
       expect(Math.abs(deviceCard.x - sendCard.x)).toBeLessThan(1);
       expect(sendCard.y).toBeGreaterThan(deviceCard.y + deviceCard.height);
     }
+    const helpBox = (await help.boundingBox())!;
+    expect(helpBox.y).toBeGreaterThan(
+      Math.max(deviceCard.y + deviceCard.height, sendCard.y + sendCard.height),
+    );
+    expect(
+      await help.evaluate((element) =>
+        parseFloat(getComputedStyle(element).borderTopWidth),
+      ),
+    ).toBeGreaterThan(0);
+    const firstHelp = (await cards.nth(0).boundingBox())!;
+    const secondHelp = (await cards.nth(1).boundingBox())!;
+    if (width > 650) {
+      expect(Math.abs(firstHelp.y - secondHelp.y)).toBeLessThan(1);
+      expect(secondHelp.x).toBeGreaterThan(firstHelp.x + firstHelp.width);
+    } else {
+      expect(secondHelp.y).toBeGreaterThan(firstHelp.y + firstHelp.height);
+    }
     await page.screenshot({
       path: `test-results/copy-${width}-${test.info().project.name}.png`,
       fullPage: true,
     });
-    await summary.focus();
-    await page.keyboard.press("Enter");
-    await expect(steps).toBeVisible();
-    await expect(steps.getByRole("listitem")).toHaveCount(3);
-    await expect(steps).toContainText(
-      "receive the files, then save them individually or download a ZIP",
-    );
-    await expect(
-      page.getByText("Some connections use an encrypted relay.", {
-        exact: false,
-      }),
-    ).toBeVisible();
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
-    await page.keyboard.press("Enter");
-    await expect(steps).not.toBeVisible();
   });
 }

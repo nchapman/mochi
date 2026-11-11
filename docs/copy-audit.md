@@ -8,7 +8,7 @@ Inventory of the small messages before this cleanup, including state-dependent c
 2. **What to do next:** connect with a code or QR, then choose or drop files.
 3. **Who is connected:** clear device names, remembered locally, and actual connection status.
 4. **Receive is not save:** the receiver consents first, then explicitly saves files or a ZIP. Warn before replacing downloads.
-5. **Limits and privacy:** 20 files / 100 MB total; encrypted in transit, never stored on our server. Explain relay use in optional help, not another tagline.
+5. **Limits and privacy:** 20 files / 100 MB total; encrypted in transit, never stored on our server. Show an “Encrypted” shield badge in the files header; explain relay use and server privacy in the how-it-works cards.
 
 Remove the hero headline. Use one explanation on the right side of the header: **Send files between devices. No account needed.** Let the mochi characters and visual design supply the personality. Everything else should explain a state, an action, a limit, or a consequence.
 
@@ -21,7 +21,7 @@ Remove the hero headline. Use one explanation on the right side of the header: *
 | “From here. To there.”                                               | Remove the hero headline to put the workspace first.                                  |
 | “Your files, a little closer. Send them straight to another device.” | Replace with “Send files between devices.” Avoid implying every connection is direct. |
 | “No accounts. No cables. No big deal.”                               | Keep only “No account needed.” in the header description.                             |
-| “How it works” header link                                           | Move to one optional disclosure below the workspace.                                  |
+| “How it works” header link                                           | Use three concise how-it-works cards under a divider below the workspace.             |
 
 ## Device and pairing card
 
@@ -46,17 +46,17 @@ Remove the hero headline. Use one explanation on the right side of the header: *
 
 ## QR and connected states
 
-| Existing message                                                                             | Decision                                                      |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| “Point your other device's camera here. You'll connect automatically.”                       | Shorten to “Scan with your other device's camera to connect.” |
-| “Same code. Same expiry. Just less typing.”                                                  | Remove.                                                       |
-| Localhost warning explaining why a phone cannot reach the address                            | Keep: essential troubleshooting.                              |
-| “Connecting…” / “Connected”                                                                  | Keep.                                                         |
-| “Finding a path between you.”                                                                | Remove: duplicates the connecting state.                      |
-| “Ready to send, both ways.”                                                                  | Move the fact that either device can send into optional help. |
-| “This device” / “Other device”                                                               | Keep.                                                         |
-| “Setting up your secure connection”                                                          | Keep as connection detail.                                    |
-| “Encrypted · Direct connection” / “Encrypted · TURN relay” / “Encrypted · WebRTC connection” | Keep actual route/status information.                         |
+| Existing message                                                                             | Decision                                                            |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| “Point your other device's camera here. You'll connect automatically.”                       | Shorten to “Scan with your other device's camera to connect.”       |
+| “Same code. Same expiry. Just less typing.”                                                  | Remove.                                                             |
+| Localhost warning explaining why a phone cannot reach the address                            | Keep: essential troubleshooting.                                    |
+| “Connecting…” / “Connected”                                                                  | Keep.                                                               |
+| “Finding a path between you.”                                                                | Remove: duplicates the connecting state.                            |
+| “Ready to send, both ways.”                                                                  | Explain that either device can send in the first how-it-works card. |
+| “This device” / “Other device”                                                               | Keep.                                                               |
+| “Setting up your secure connection”                                                          | Keep as connection detail.                                          |
+| “Encrypted · Direct connection” / “Encrypted · TURN relay” / “Encrypted · WebRTC connection” | Keep actual route/status information.                               |
 
 ## Sending card
 
@@ -95,18 +95,18 @@ Remove the hero headline. Use one explanation on the right side of the header: *
 
 ## Benefits and footer
 
-| Existing message                                                                       | Decision                                                                                   |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| “Device to device”                                                                     | Remove the marketing section; the header description already explains this.                |
-| “Your file takes the direct route. No upload-and-wait detour.”                         | Remove: repeats the header description and is inaccurate when relayed.                     |
-| “Private by nature”                                                                    | Remove the slogan.                                                                         |
-| “Encrypted in transit. Never stored on our server. Just passing through.”              | Keep only “Encrypted in transit. Never stored on our server.” as one visible privacy line. |
-| “Less is lovely”                                                                       | Remove.                                                                                    |
-| “No sign-ups, no apps to install. Just open, connect, and share.”                      | Remove: account-free sharing is already in the header description.                         |
-| “Some networks need a relay. When available, your file stays encrypted the whole way.” | Move a concise explanation to optional help: “Some connections use an encrypted relay.”    |
-| “A little less friction. A little more mochi.”                                         | Remove.                                                                                    |
-| “Made for the space between your devices”                                              | Remove.                                                                                    |
+| Existing message                                                                       | Decision                                                                                      |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| “Device to device”                                                                     | Remove the marketing section; the header description already explains this.                   |
+| “Your file takes the direct route. No upload-and-wait detour.”                         | Remove: repeats the header description and is inaccurate when relayed.                        |
+| “Private by nature”                                                                    | Remove the slogan.                                                                            |
+| “Encrypted in transit. Never stored on our server. Just passing through.”              | Put “Encrypted” in the files header and the no-server-storage fact in the Send securely card. |
+| “Less is lovely”                                                                       | Remove.                                                                                       |
+| “No sign-ups, no apps to install. Just open, connect, and share.”                      | Remove: account-free sharing is already in the header description.                            |
+| “Some networks need a relay. When available, your file stays encrypted the whole way.” | Explain in the Send securely card that files stay encrypted even through a relay.             |
+| “A little less friction. A little more mochi.”                                         | Remove.                                                                                       |
+| “Made for the space between your devices”                                              | Remove.                                                                                       |
 
-## Optional help
+## How-it-works cards
 
-A single **How it works** disclosure contains the three steps (connect, send, receive and save), explains that either device can send, and notes relay use and the need to keep the page open until files are saved. This preserves useful details without repeating them around the main workflow.
+Three concise, always-visible cards sit under a divider below the sharing columns: **Connect your devices**, **Send securely**, and **Receive & save**. They explain pairing, encryption and server privacy, and saving downloads. Cards appear side by side on larger screens and stack on phones. The files header has an **Encrypted** shield badge matching the device's Online badge; the standalone privacy line and expandable disclosure are removed.
