@@ -4,7 +4,7 @@ A little file drop. A Rust server, an embedded React app, and a direct WebRTC co
 
 - Cute device names from 4,096 combinations, remembered in this browser, with a subtle shuffle button.
 - A 10-character, single-use pairing code, or scan a QR to connect automatically. No accounts or file uploads.
-- A clear two-device connection view with both cute names and avatars.
+- A clear two-device connection view with name-derived mochi avatars: soft colors, expressions, and tiny sprouts or sparkles. Each name looks the same on both screens.
 - Select or drop up to 20 files as a stack. Review, **Receive files**, then save individually or **Download all (.zip)**.
 - Receiving never starts a download automatically; the file list and total size make each step explicit.
 - Encrypted, reliable, ordered WebRTC data channels with progress, backpressure, cancellation, and receiver consent.
@@ -55,7 +55,7 @@ drop.example.com {
 
 Open the HTTPS URL on both devices. Enter either device's code on the other, or expand **Or scan to connect** and scan it with your phone's camera. The QR uses the current app address with a `#join=…` fragment, connects automatically, and is removed from the receiving browser's URL/history entry. The code never enters the HTTP URL or a QR-generation service; QR images are generated locally. The QR shares the manual code's expiry and single-use behavior. A localhost URL will not work from another device, so use the shared HTTPS address.
 
-Your name is remembered locally in this browser for this site address. The small refresh icon beside your name chooses a different one, without changing your pairing code or interrupting a transfer. Your connected peer sees the new name immediately; other open tabs pick it up on their next refresh or new drop. If browser storage is blocked, the name lasts for this visit instead. Private browsing, cleared site data, a different browser, or a different site address can give you a new name.
+Your name is remembered locally in this browser for this site address. Its mochi appearance is derived locally from the name, with no image service or extra device identifier; these decorative looks can repeat and are not identity verification. The small refresh icon beside your name chooses a different one, without changing your pairing code or interrupting a transfer. Your connected peer sees the new name immediately; other open tabs pick it up on their next refresh or new drop. If browser storage is blocked, the name lasts for this visit instead. Private browsing, cleared site data, a different browser, or a different site address can give you a new name.
 
 Once connected, both names and avatars appear together with a **Connected** status. Either device can send files. **Choose files** (or drop them onto the page) sends a stack for the other device to review. **Receive files** starts the transfer; the receiver then saves individual files or downloads one ZIP. Keep both pages open and awake until the receiver has saved their downloads. For local HTTPS, both devices must trust the certificate.
 

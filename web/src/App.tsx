@@ -20,27 +20,7 @@ import { useDrop } from "./useDrop";
 import { PairingQr } from "./PairingQr";
 import { TransferCard } from "./TransferCard";
 
-function Mochi({
-  small = false,
-  peach = false,
-}: {
-  small?: boolean;
-  peach?: boolean;
-}) {
-  return (
-    <div
-      aria-hidden="true"
-      className={`mochi ${small ? "small" : ""} ${peach ? "peach" : ""}`}
-    >
-      <div className="mochi-body">
-        <i />
-        <i />
-        <span />
-      </div>
-      <div className="mochi-shadow" />
-    </div>
-  );
-}
+import { Mochi } from "./Mochi";
 
 function NameShuffle({
   onClick,
@@ -103,7 +83,7 @@ function DeviceConnection({
           role="group"
           aria-label="This device"
         >
-          <Mochi />
+          <Mochi name={name} />
           <span>This device</span>
           <div className="device-name">
             <h3>{name}</h3>
@@ -120,7 +100,7 @@ function DeviceConnection({
           role="group"
           aria-label="Other device"
         >
-          <Mochi peach />
+          <Mochi name={peer} />
           <span>Other device</span>
           <h3>{peer}</h3>
         </div>
@@ -261,7 +241,7 @@ export default function App() {
                 role="group"
                 aria-label="This device"
               >
-                <Mochi />
+                <Mochi name={drop.name} />
                 <div className="identity-text">
                   <span>You're a</span>
                   <div className="device-name">

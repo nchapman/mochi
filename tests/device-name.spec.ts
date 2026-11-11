@@ -12,6 +12,22 @@ const otherName = (page: Page) =>
     .getByRole("group", { name: "Other device", exact: true })
     .getByRole("heading");
 
+async function avatarLook(page: Page, device = "This device") {
+  return page
+    .getByRole("group", { name: device, exact: true })
+    .locator(".mochi")
+    .evaluate((element) => {
+      const body = getComputedStyle(element.querySelector(".mochi-body")!);
+      return {
+        background: getComputedStyle(element).backgroundColor,
+        body: body.backgroundColor,
+        tilt: body.transform,
+        expression: element.getAttribute("data-expression"),
+        decoration: element.getAttribute("data-decoration"),
+      };
+    });
+}
+
 async function ready(page: Page) {
   await expect(page.getByTestId("pairing-code")).not.toHaveText("·····-·····");
 }
@@ -29,6 +45,7 @@ test("remembers a shuffled name on reload and in new tabs without reusing a code
   await page.getByRole("button", { name: "Shuffle device name" }).click();
   await expect(ownName(page)).not.toHaveText(original);
   const chosen = await ownName(page).innerText();
+  const appearance = await avatarLook(page);
   await expect(page.getByTestId("pairing-code")).toHaveText(code);
   expect(
     await page.evaluate((key) => localStorage.getItem(key), DEVICE_NAME_KEY),
@@ -36,11 +53,13 @@ test("remembers a shuffled name on reload and in new tabs without reusing a code
   await page.reload();
   await ready(page);
   await expect(ownName(page)).toHaveText(chosen);
+  expect(await avatarLook(page)).toEqual(appearance);
   await expect(page.getByTestId("pairing-code")).not.toHaveText(code);
   const tab = await page.context().newPage();
   await tab.goto("/");
   await ready(tab);
   await expect(ownName(tab)).toHaveText(chosen);
+  expect(await avatarLook(tab)).toEqual(appearance);
   await tab.close();
 });
 
@@ -85,6 +104,13 @@ test("restores names before QR pairing and keeps live shuffles in sync without d
     await expect(otherName(sender)).toHaveText("Twinkly Axolotl");
     await expect(otherName(receiver)).toHaveText("Blissful Chinchilla");
     await expect(ownName(receiver)).toHaveText("Twinkly Axolotl");
+    expect(await avatarLook(sender)).toEqual(
+      await avatarLook(receiver, "Other device"),
+    );
+    expect(await avatarLook(receiver)).toEqual(
+      await avatarLook(sender, "Other device"),
+    );
+    expect(await avatarLook(sender)).not.toEqual(await avatarLook(receiver));
     expect(
       await sender.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -112,6 +138,9 @@ test("restores names before QR pairing and keeps live shuffles in sync without d
     await expect(ownName(sender)).not.toHaveText("Blissful Chinchilla");
     const chosen = await ownName(sender).innerText();
     await expect(otherName(receiver)).toHaveText(chosen);
+    expect(await avatarLook(sender)).toEqual(
+      await avatarLook(receiver, "Other device"),
+    );
     await expect(
       receiver.getByText(`1 file from ${chosen}`, { exact: true }),
     ).toBeVisible();

@@ -272,7 +272,7 @@ h1 {
   flex-shrink: 0;
   position: relative;
   border-radius: 23px;
-  background: #e8eddd;
+  background: var(--mochi-background, #e8eddd);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -282,10 +282,10 @@ h1 {
   z-index: 1;
   width: 53px;
   height: 42px;
-  transform: rotate(-5deg);
-  background: #fffef2;
+  transform: rotate(var(--mochi-tilt, -5deg));
+  background: var(--mochi-body, #fffef2);
   border-radius: 49% 50% 38% 40% / 65% 65% 35% 35%;
-  box-shadow: inset -3px -4px 0 #f1efdd;
+  box-shadow: inset -3px -4px 0 var(--mochi-shade, #f1efdd);
 }
 .mochi-body i {
   position: absolute;
@@ -328,21 +328,66 @@ h1 {
   position: absolute;
   width: 51px;
   height: 9px;
-  background: #d3dcc3;
+  background: var(--mochi-shadow, #d3dcc3);
   border-radius: 50%;
   bottom: 14px;
   left: 12px;
 }
-.mochi.peach {
-  background: #f4e5d9;
+.mochi[data-expression="sleepy"] .mochi-body i,
+.mochi[data-expression="happy"] .mochi-body i {
+  width: 5px;
+  height: 3px;
+  background: transparent;
+  transform: translateX(-1px);
 }
-.mochi.peach .mochi-body {
-  background: #fff5e8;
-  box-shadow: inset -3px -4px 0 #f1dfcc;
-  transform: rotate(5deg);
+.mochi[data-expression="sleepy"] .mochi-body i {
+  border-bottom: 1.5px solid #4a513f;
+  border-radius: 0 0 50% 50%;
 }
-.mochi.peach .mochi-shadow {
-  background: #e5cdb9;
+.mochi[data-expression="happy"] .mochi-body i {
+  border-top: 1.5px solid #4a513f;
+  border-radius: 50% 50% 0 0;
+}
+.mochi-decoration {
+  position: absolute;
+  top: -7px;
+  left: 23px;
+  width: 12px;
+  height: 12px;
+}
+.mochi[data-decoration="sprout"] .mochi-decoration::before,
+.mochi[data-decoration="sprout"] .mochi-decoration::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 6px;
+  background: var(--mochi-accent);
+  border-radius: 1px 7px 1px 7px;
+  top: 3px;
+  left: -3px;
+  transform: rotate(15deg);
+}
+.mochi[data-decoration="sprout"] .mochi-decoration::after {
+  left: 4px;
+  top: 0;
+  transform: rotate(-80deg);
+}
+.mochi[data-decoration="sparkle"] .mochi-decoration {
+  left: 12px;
+  top: -3px;
+  width: 11px;
+  height: 11px;
+  background: var(--mochi-accent);
+  clip-path: polygon(
+    50% 0,
+    65% 35%,
+    100% 50%,
+    65% 65%,
+    50% 100%,
+    35% 65%,
+    0 50%,
+    35% 35%
+  );
 }
 .mochi.small {
   width: 35px;
