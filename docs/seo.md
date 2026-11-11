@@ -22,6 +22,7 @@ Do not target “unlimited file transfer,” “offline file sharing,” “serv
 - Description: **Share files between iPhone, Android, Windows and Mac. A browser-based AirDrop alternative: no app, no account, encrypted transfers, no server storage.**
 - The existing compact header is the page's visible H1; it does not introduce a new hero or push the tool down.
 - Three native disclosure sections answer real questions about alternatives, networks, and transfer limits. Their contents are the same for people and crawlers, with normal keyboard access. No hidden keyword text or mass-generated comparison pages.
+- The branded link-preview image is `web/public/social-card.jpg` (1200 × 630 JPEG): the Mochi wordmark, “Send files between devices. No app required.”, and two mochi mascots. Open Graph and Twitter large-image metadata point to the same public asset, with dimensions and descriptive alt text. Sharing platforms may cache old previews after an update.
 - Title, description, canonical URL, Open Graph, and Twitter metadata are in the initial HTML. The interactive page and explanatory text render in React; this change does not add server rendering.
 - `/robots.txt` and a single-homepage `/sitemap.xml` provide discovery. Neither is a ranking guarantee. The sitemap contains no pairing invitations, query parameters, or fabricated modification dates.
 - There is no `meta keywords` tag, invented review/rating markup, or promise of FAQ rich results. Social metadata is for sharing previews, not a direct ranking boost.

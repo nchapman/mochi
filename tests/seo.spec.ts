@@ -64,6 +64,50 @@ test("keeps sharing metadata consistent and the homepage canonical clean", async
   }
 });
 
+test("serves a correctly sized branded image for large link previews", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  const imageUrl = `${canonical}social-card.jpg`;
+  for (const selector of [
+    'meta[property="og:image"]',
+    'meta[name="twitter:image"]',
+  ]) {
+    await expect(page.locator(selector)).toHaveAttribute("content", imageUrl);
+  }
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+    "content",
+    "summary_large_image",
+  );
+  await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute(
+    "content",
+    "1200",
+  );
+  await expect(
+    page.locator('meta[property="og:image:height"]'),
+  ).toHaveAttribute("content", "630");
+  await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute(
+    "content",
+    "Mochi — Send files between devices. No app required.",
+  );
+  await expect(page.locator('meta[name="twitter:image:alt"]')).toHaveAttribute(
+    "content",
+    "Mochi — Send files between devices. No app required.",
+  );
+  const response = await request.get("/social-card.jpg");
+  expect(response.ok()).toBe(true);
+  expect(response.headers()["content-type"]).toContain("image/jpeg");
+  expect((await response.body()).length).toBeLessThan(150_000);
+  const dimensions = await page.evaluate(async () => {
+    const image = new Image();
+    image.src = "/social-card.jpg";
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  });
+  expect(dimensions).toEqual([1200, 630]);
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`answers practical file-sharing questions without crowding the app in ${theme} mode`, async ({
     page,
