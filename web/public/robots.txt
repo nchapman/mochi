@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /ws
+Disallow: /healthz
+
+Sitemap: https://hellomochi.org/sitemap.xml

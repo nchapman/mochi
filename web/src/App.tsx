@@ -191,10 +191,10 @@ export default function App() {
             mochi<span className="wordmark-dot">.</span>
           </span>
         </a>
-        <p className="header-description">
+        <h1 className="header-description">
           <span>Send files between devices.</span>{" "}
-          <span>No account needed.</span>
-        </p>
+          <span>No app. No account.</span>
+        </h1>
       </header>
       <main>
         <section className="drop-workspace" aria-label="File sharing">
@@ -467,7 +467,7 @@ export default function App() {
             <li>
               <Link2 className="how-icon" size={19} aria-hidden="true" />
               <h3>Connect your devices</h3>
-              <p>Pair with a code or QR. Either device can send.</p>
+              <p>Open Mochi on both devices. Pair with a code or QR.</p>
             </li>
             <li>
               <ShieldCheck className="how-icon" size={19} aria-hidden="true" />
@@ -490,6 +490,47 @@ export default function App() {
               </p>
             </li>
           </ol>
+        </section>
+        <section
+          className="sharing-guide"
+          aria-labelledby="sharing-guide-title"
+        >
+          <h2 id="sharing-guide-title">A little file drop. No extra app.</h2>
+          <p>
+            Free browser-based file sharing for your phone, tablet, and
+            computer. Send photos from iPhone to a Windows PC, move documents
+            from Android to Mac, or share files between computers. No app to
+            install, no account to create.
+          </p>
+          <details>
+            <summary>Is Mochi an AirDrop or LocalSend alternative?</summary>
+            <p>
+              Yes—when you want to send files in your browser without installing
+              an app. Mochi is a separate service: open this page on both
+              devices and pair with a code or QR. It doesn't connect to AirDrop
+              or LocalSend.
+            </p>
+          </details>
+          <details>
+            <summary>Do both devices need the same Wi-Fi?</summary>
+            <p>
+              No. Both devices need internet access to open Mochi and pair, but
+              they can be on different networks. Files use an encrypted direct
+              connection when possible, or an encrypted relay when needed. Keep
+              both pages open until the files are saved. Some restricted
+              networks may block the connection.
+            </p>
+          </details>
+          <details>
+            <summary>How large can a transfer be?</summary>
+            <p>
+              Send up to 20 files per drop: 250 MB on a confirmed direct
+              connection, or 100 MB when relayed or while the connection type is
+              still being checked. Files aren't stored on our server. Larger
+              drops use more browser memory, so smaller batches are best on
+              phones.
+            </p>
+          </details>
         </section>
       </main>
     </div>

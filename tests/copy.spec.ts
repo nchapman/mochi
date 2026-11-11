@@ -10,16 +10,16 @@ for (const width of [1280, 800, 390, 320]) {
     await expect(page.getByTestId("pairing-code")).not.toHaveText(
       "·····-·····",
     );
-    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     const header = page.getByRole("banner");
     const description = header.getByText(
-      "Send files between devices. No account needed.",
+      "Send files between devices. No app. No account.",
       { exact: true },
     );
     await expect(description).toBeVisible();
     for (const sentence of [
       "Send files between devices.",
-      "No account needed.",
+      "No app. No account.",
     ]) {
       await expect(description.getByText(sentence, { exact: true })).toHaveCSS(
         "display",
@@ -40,7 +40,7 @@ for (const width of [1280, 800, 390, 320]) {
       page.getByText("Remembered in this browser.", { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText("Up to 20 files", { exact: false }),
+      page.locator(".send-card").getByText("Up to 20 files", { exact: false }),
     ).toContainText("100 MB total");
     const encrypted = page.locator(".send-card .status-pill");
     await expect(encrypted).toHaveText("Encrypted");

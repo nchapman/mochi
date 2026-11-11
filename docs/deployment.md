@@ -179,6 +179,10 @@ Destination filtering is defense in depth, not network isolation. Publicly addre
 
 Caddy here supplies TLS and reverse proxying—not a CDN/WAF or volumetric DDoS shield. Mochi retains its HTTP, WebSocket, connection, and pairing limits. Use a provider with network-level protections and monitor traffic/egress costs.
 
+## Search metadata on other domains
+
+The shipped canonical URL, sharing metadata, robots sitemap URL, and sitemap identify `https://hellomochi.org/`. For an independently indexed deployment on another domain, update `web/index.html`, `web/public/robots.txt`, and `web/public/sitemap.xml` before building. See [search positioning](seo.md) for the keyword strategy and measurement plan.
+
 ## Updates, shutdown, and secrets
 
 ```sh

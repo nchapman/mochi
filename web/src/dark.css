@@ -28,7 +28,8 @@
   }
   button:focus-visible,
   a:focus-visible,
-  input:focus-visible {
+  input:focus-visible,
+  summary:focus-visible {
     outline-color: var(--green);
   }
   .wordmark-dot,
@@ -51,6 +52,7 @@
   label,
   .file-limit,
   .how-steps p,
+  .sharing-guide p,
   .connection-device > span,
   .device-connection .connection-detail,
   .connection-detail,

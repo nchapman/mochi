@@ -45,7 +45,8 @@ button:disabled {
 }
 button:focus-visible,
 a:focus-visible,
-input:focus-visible {
+input:focus-visible,
+summary:focus-visible {
   outline: 3px solid #8ba86f;
   outline-offset: 4px;
 }
@@ -99,6 +100,7 @@ button {
   margin: 0;
   color: #6f7864;
   font-size: clamp(11px, 1vw, 12px);
+  font-weight: 400;
   line-height: 1.6;
   text-align: right;
 }
@@ -722,6 +724,32 @@ label {
   border-top: 1px solid var(--line);
   margin-top: 28px;
   padding: 28px 0 32px;
+}
+.sharing-guide {
+  border-top: 1px solid var(--line);
+  padding: 26px 0 40px;
+}
+.sharing-guide h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 10px;
+}
+.sharing-guide p {
+  max-width: 76ch;
+  font-size: 12px;
+  line-height: 1.8;
+  color: #6f7864;
+  margin: 0 0 20px;
+}
+.sharing-guide details {
+  border-top: 1px solid var(--line);
+}
+.sharing-guide summary {
+  padding: 14px 0;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.6;
+  cursor: pointer;
 }
 .how-steps {
   display: grid;
