@@ -1,6 +1,7 @@
 import { unzipSync } from "fflate";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import {
+  archiveFilename,
   buildArchive,
   createArchive,
   uniqueArchiveNames,
@@ -15,6 +16,25 @@ const file = (name: string, content = "") => ({
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+describe("ZIP download filenames", () => {
+  it("uses zero-padded local date and time, without filesystem-unsafe separators", () => {
+    expect(archiveFilename(new Date(2026, 0, 2, 3, 4, 5))).toBe(
+      "mochi-2026-01-02_03-04-05.zip",
+    );
+    expect(archiveFilename(new Date(2026, 11, 31, 23, 59, 58))).toBe(
+      "mochi-2026-12-31_23-59-58.zip",
+    );
+  });
+
+  it("defaults to the current time and distinguishes drops made seconds apart", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 4, 31, 14, 32, 8));
+    expect(archiveFilename()).toBe("mochi-2026-05-31_14-32-08.zip");
+    vi.advanceTimersByTime(1000);
+    expect(archiveFilename()).toBe("mochi-2026-05-31_14-32-09.zip");
+  });
 });
 
 describe("local ZIP", () => {

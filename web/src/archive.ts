@@ -3,6 +3,20 @@ import { MAX_FILES, MAX_TOTAL_SIZE, safeFilename } from "./protocol";
 
 export type ArchiveFile = { name: string; blob: Blob };
 
+/** Use the receiver's local time in a sortable, filesystem-safe filename. */
+export function archiveFilename(date = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const day = [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+  ].join("-");
+  const time = [date.getHours(), date.getMinutes(), date.getSeconds()]
+    .map(pad)
+    .join("-");
+  return `mochi-${day}_${time}.zip`;
+}
+
 /** Also called inside the worker: neither boundary trusts the other's input. */
 export function validateArchiveFiles(files: ArchiveFile[]): void {
   if (!Array.isArray(files) || files.length > MAX_FILES)

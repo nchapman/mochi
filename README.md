@@ -106,7 +106,7 @@ UDP-blocked networks may still fail. TURN over TCP/TLS, external TURN configurat
 ## Intentional first-version limits
 
 - **Up to 20 files and 100 MiB total per drop**, with one outgoing and one incoming drop at a time. The UI calls this 100 MB. Received files are assembled in browser memory. Preparing a ZIP uses additional memory, so peak memory can be several times the drop size. This is not a streaming-to-disk implementation.
-- ZIPs are prepared locally in a dedicated worker, without compression to avoid wasting time on already-compressed photos/videos. No file contents are uploaded to an archive service. Archive paths are flattened and duplicate filenames receive unique suffixes; originals remain individually downloadable.
+- ZIPs are prepared locally in a dedicated worker, without compression to avoid wasting time on already-compressed photos/videos. No file contents are uploaded to an archive service. ZIP download names include the receiver's local date and time, such as `mochi-2026-05-31_14-32-08.zip`. Archive paths are flattened and duplicate filenames receive unique suffixes; originals remain individually downloadable.
 - One completed drop is retained alongside the next offer. An offer or refusal never removes it. Save it before explicitly choosing **Receive & replace** for the next stack, or starting a new drop. Completed downloads survive a peer disconnect, but not a refresh/closed tab.
 - Refresh both devices after upgrading from the original single-file protocol. Old and new open tabs do not interoperate; save any pending downloads before refreshing.
 - No resumable transfers, directory transfers, queued drops, background mobile transfers, automatic nearby discovery, or cross-network availability guarantee.

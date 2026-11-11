@@ -116,6 +116,10 @@ for (const relay of [false, true]) {
         exact: true,
       });
       await expect(archiveLink).toBeVisible();
+      const archiveName = await archiveLink.getAttribute("download");
+      expect(archiveName).toMatch(
+        /^mochi-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.zip$/,
+      );
       for (const [index, file] of files.entries()) {
         const links = incoming.getByRole("link", {
           name: `Download ${file.name}`,
@@ -134,10 +138,11 @@ for (const relay of [false, true]) {
         receiver.getByRole("region", { name: "Device connection" }),
       ).toHaveCount(0);
       await expect(archiveLink).toHaveAttribute("href", archiveUrl!);
+      await expect(archiveLink).toHaveAttribute("download", archiveName!);
       const zipped = receiver.waitForEvent("download");
       await archiveLink.click();
       const download = await zipped;
-      expect(download.suggestedFilename()).toBe("mochi-files.zip");
+      expect(download.suggestedFilename()).toBe(archiveName);
       const extracted = unzipSync(await readFile((await download.path())!));
       const names = [
         "notes.txt",
