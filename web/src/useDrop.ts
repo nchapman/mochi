@@ -1,0 +1,342 @@
+import { useEffect, useRef, useState } from "react";
+import { FileTransfer, type Transfers } from "./transfer";
+import { normalizeCode } from "./protocol";
+
+export type Status =
+  | "loading"
+  | "waiting"
+  | "connecting"
+  | "connected"
+  | "disconnected"
+  | "expired";
+type Identity = { name: string; code: string; expiresAt: number };
+
+export function useDrop() {
+  const [generation, setGeneration] = useState(0);
+  const [identity, setIdentity] = useState<Identity>();
+  const [peer, setPeer] = useState("");
+  const [status, setStatus] = useState<Status>("loading");
+  const [route, setRoute] = useState<"direct" | "relay" | "checking">(
+    "checking",
+  );
+  const [error, setError] = useState("");
+  const [joining, setJoining] = useState(false);
+  const [transfers, setTransfers] = useState<Transfers>({});
+  const engine = useRef<FileTransfer | null>(null);
+  const socket = useRef<WebSocket | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    let pc: RTCPeerConnection | undefined;
+    let channel: RTCDataChannel | undefined;
+    let connected = false;
+    let terminal = false;
+    let disconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    let connectionTimer: ReturnType<typeof setTimeout> | undefined;
+    let joinTimer: ReturnType<typeof setTimeout> | undefined;
+    const pendingCandidates: RTCIceCandidateInit[] = [];
+    setIdentity(undefined);
+    setPeer("");
+    setStatus("loading");
+    setRoute("checking");
+    setError("");
+    setJoining(false);
+    setTransfers({});
+
+    if (!window.isSecureContext || !window.RTCPeerConnection) {
+      setStatus("disconnected");
+      setError("Mochi needs HTTPS (or localhost) and a browser with WebRTC.");
+      return;
+    }
+    const ws = new WebSocket(
+      `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/ws`,
+    );
+    socket.current = ws;
+    const fail = (message: string, next: Status = "disconnected") => {
+      if (!alive || terminal) return;
+      terminal = true;
+      clearTimeout(connectionTimer);
+      clearTimeout(disconnectTimer);
+      clearTimeout(joinTimer);
+      connected = false;
+      engine.current?.disconnect();
+      channel?.close();
+      pc?.close();
+      ws.close();
+      setJoining(false);
+      setStatus(next);
+      setError(message);
+    };
+    const send = (message: unknown) => {
+      if (ws.readyState !== WebSocket.OPEN)
+        throw new Error("Pairing connection lost. Start a new drop.");
+      ws.send(JSON.stringify(message));
+    };
+    const bindChannel = (next: RTCDataChannel) => {
+      if (channel) {
+        next.close();
+        return;
+      }
+      channel = next;
+      engine.current = new FileTransfer(
+        next,
+        (value) => {
+          if (alive) setTransfers(value);
+        },
+        fail,
+      );
+      next.onopen = () => {
+        if (!alive || terminal) return;
+        connected = true;
+        clearTimeout(connectionTimer);
+        setStatus("connected");
+        setError("");
+        void pc
+          ?.getStats()
+          .then((stats) => {
+            if (!alive || terminal) return;
+            stats.forEach((report) => {
+              if (
+                report.type === "transport" &&
+                report.selectedCandidatePairId
+              ) {
+                const pair = stats.get(report.selectedCandidatePairId);
+                const local = pair && stats.get(pair.localCandidateId);
+                const remote = pair && stats.get(pair.remoteCandidateId);
+                setRoute(
+                  local?.candidateType === "relay" ||
+                    remote?.candidateType === "relay"
+                    ? "relay"
+                    : "direct",
+                );
+              }
+            });
+          })
+          .catch(() => {
+            /* Route labeling is best-effort; never interrupt a transfer. */
+          });
+      };
+      next.onclose = () =>
+        fail(
+          "Your other device disconnected. Your completed downloads are still here.",
+        );
+      next.onerror = () =>
+        fail("The connection was interrupted. Start a new drop to try again.");
+    };
+    connectionTimer = setTimeout(
+      () => fail("Could not reach Mochi. Check your connection and try again."),
+      20_000,
+    );
+    let messages = Promise.resolve();
+    ws.onmessage = (event) => {
+      messages = messages
+        .then(async () => {
+          if (!alive || terminal) return;
+          const message = JSON.parse(event.data);
+          switch (message.type) {
+            case "welcome":
+              clearTimeout(connectionTimer);
+              setIdentity({
+                name: message.name,
+                code: message.code,
+                expiresAt: Date.now() + message.expires_in * 1000,
+              });
+              setStatus("waiting");
+              break;
+            case "paired": {
+              clearTimeout(joinTimer);
+              setJoining(false);
+              setPeer(message.name);
+              setStatus("connecting");
+              setError("");
+              pc = new RTCPeerConnection({ iceServers: message.ice_servers });
+              pc.onicecandidate = ({ candidate }) => {
+                if (!candidate || terminal || !alive) return;
+                try {
+                  send({
+                    type: "signal",
+                    signal: {
+                      kind: "candidate",
+                      candidate: candidate.candidate,
+                      sdpMid: candidate.sdpMid,
+                      sdpMLineIndex: candidate.sdpMLineIndex,
+                    },
+                  });
+                } catch (error) {
+                  fail(
+                    error instanceof Error ? error.message : "Connection lost.",
+                  );
+                }
+              };
+              pc.ondatachannel = ({ channel }) => bindChannel(channel);
+              pc.onconnectionstatechange = () => {
+                clearTimeout(disconnectTimer);
+                if (pc?.connectionState === "failed")
+                  fail(
+                    "These networks could not connect. Try another network or enable TURN on the server.",
+                  );
+                if (pc?.connectionState === "disconnected")
+                  disconnectTimer = setTimeout(
+                    () =>
+                      fail(
+                        "Your other device went away. Start a new drop to reconnect.",
+                      ),
+                    10_000,
+                  );
+              };
+              connectionTimer = setTimeout(
+                () =>
+                  fail(
+                    "These networks could not connect. Try another network or enable TURN on the server.",
+                  ),
+                35_000,
+              );
+              if (message.initiator) {
+                bindChannel(pc.createDataChannel("mochi", { ordered: true }));
+                const offer = await pc.createOffer();
+                await pc.setLocalDescription(offer);
+                send({
+                  type: "signal",
+                  signal: {
+                    kind: "description",
+                    type: offer.type,
+                    sdp: offer.sdp,
+                  },
+                });
+              }
+              break;
+            }
+            case "signal": {
+              if (!pc) throw new Error("Unexpected connection message.");
+              const signal = message.signal;
+              if (signal.kind === "description") {
+                await pc.setRemoteDescription({
+                  type: signal.type,
+                  sdp: signal.sdp,
+                });
+                for (const candidate of pendingCandidates.splice(0))
+                  await pc.addIceCandidate(candidate);
+                if (signal.type === "offer") {
+                  const answer = await pc.createAnswer();
+                  await pc.setLocalDescription(answer);
+                  send({
+                    type: "signal",
+                    signal: {
+                      kind: "description",
+                      type: answer.type,
+                      sdp: answer.sdp,
+                    },
+                  });
+                }
+              } else {
+                const candidate = {
+                  candidate: signal.candidate,
+                  sdpMid: signal.sdpMid,
+                  sdpMLineIndex: signal.sdpMLineIndex,
+                };
+                if (pc.remoteDescription) await pc.addIceCandidate(candidate);
+                else {
+                  if (pendingCandidates.length >= 100)
+                    throw new Error("Too many connection candidates.");
+                  pendingCandidates.push(candidate);
+                }
+              }
+              break;
+            }
+            case "error":
+              clearTimeout(joinTimer);
+              setJoining(false);
+              setError(message.message);
+              break;
+            case "peer_left":
+              if (!connected)
+                fail(
+                  "Your other device went away. Start a new drop to reconnect.",
+                );
+              break;
+            case "expired":
+              fail(
+                "This code has had its little moment. Get a fresh one to keep going.",
+                "expired",
+              );
+              break;
+          }
+        })
+        .catch((error: unknown) =>
+          fail(error instanceof Error ? error.message : "Could not connect."),
+        );
+    };
+    ws.onclose = () => {
+      if (!connected)
+        fail("Connection to Mochi lost. Start a new drop to reconnect.");
+    };
+    ws.onerror = () => {
+      if (!connected)
+        fail("Could not reach Mochi. Check your connection and try again.");
+    };
+    // Keep join attempts bounded even if signaling silently stalls.
+    ws.addEventListener("mochi-join", () => {
+      clearTimeout(joinTimer);
+      joinTimer = setTimeout(() => {
+        if (alive) {
+          setJoining(false);
+          setError("Pairing timed out. Please try again.");
+        }
+      }, 10_000);
+    });
+    return () => {
+      alive = false;
+      clearTimeout(connectionTimer);
+      clearTimeout(disconnectTimer);
+      clearTimeout(joinTimer);
+      engine.current?.dispose();
+      engine.current = null;
+      channel?.close();
+      pc?.close();
+      ws.close();
+      socket.current = null;
+    };
+  }, [generation]);
+
+  const action = (fn: () => void) => {
+    try {
+      fn();
+      setError("");
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "Something went wrong.",
+      );
+    }
+  };
+  return {
+    identity,
+    peer,
+    status,
+    route,
+    error,
+    joining,
+    transfers,
+    reset: () => setGeneration((n) => n + 1),
+    join: (value: string) =>
+      action(() => {
+        const code = normalizeCode(value);
+        if (!/^[0-9A-HJKMNP-TV-Z]{10}$/.test(code))
+          throw new Error("Enter all 10 characters from your other device.");
+        if (socket.current?.readyState !== WebSocket.OPEN)
+          throw new Error("Still connecting. Try again in a moment.");
+        socket.current.send(JSON.stringify({ type: "join", code }));
+        socket.current.dispatchEvent(new Event("mochi-join"));
+        setJoining(true);
+      }),
+    offer: (file: File) =>
+      action(() => {
+        if (status !== "connected" || !engine.current)
+          throw new Error("Connect your other device first.");
+        engine.current.offer(file);
+      }),
+    accept: () => action(() => engine.current?.accept()),
+    decline: () => action(() => engine.current?.decline()),
+    cancel: (direction: "incoming" | "outgoing") =>
+      action(() => engine.current?.cancel(direction)),
+  };
+}

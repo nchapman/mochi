@@ -1,0 +1,27 @@
+[tools]
+node = "24.21.0"
+rust = "1.99.0"
+
+[tasks.setup]
+description = "Install locked frontend dependencies"
+run = "npm ci"
+
+[tasks.dev]
+description = "Run Vite and the Rust server with live frontend updates"
+run = "node scripts/dev.mjs"
+
+[tasks.check]
+description = "Build frontend, run unit tests, format checks, and Rust lint/tests"
+run = "npm run check"
+
+[tasks.e2e]
+description = "Run real browser file-transfer tests (install browsers first)"
+run = "npm run test:e2e"
+
+[tasks.build]
+description = "Build the self-contained release binary"
+run = "npm run build:release"
+
+[tasks.start]
+description = "Run the release binary"
+run = "./target/release/mochi"

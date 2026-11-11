@@ -1,0 +1,9 @@
+node_modules/
+target/
+web/dist/
+package-lock.json
+.pi/
+.playwright-mcp/
+test-results/
+playwright-report/
+*.tsbuildinfo
