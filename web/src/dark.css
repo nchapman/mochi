@@ -133,6 +133,9 @@
   .join-row input::placeholder {
     color: var(--dark-muted);
   }
+  .join-row input[aria-invalid="true"] {
+    border-color: var(--dark-warning-text);
+  }
   .qr-panel {
     background: var(--dark-inset);
     border-color: var(--line);
@@ -145,7 +148,8 @@
     color: var(--dark-secondary);
   }
   .qr-panel .qr-warning,
-  .replacement-warning {
+  .replacement-warning,
+  .code-error {
     color: var(--dark-warning-text);
     border-color: var(--line);
   }

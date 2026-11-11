@@ -517,7 +517,21 @@ label {
 }
 .join-row {
   display: flex;
+  align-items: flex-start;
   gap: 8px;
+}
+.code-field {
+  flex: 1;
+  min-width: 0;
+}
+.code-error {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #8b482e;
+}
+.join-row input[aria-invalid="true"] {
+  border-color: #a46f43;
 }
 .join-row input {
   min-width: 0;
@@ -1204,6 +1218,7 @@ label {
 @media (max-width: 400px) {
   .join-row {
     flex-direction: column;
+    align-items: stretch;
   }
 }
 .replacement-warning {

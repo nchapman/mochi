@@ -16,6 +16,7 @@ export type Status =
   | "disconnected"
   | "expired";
 type Identity = { name: string; code: string; expiresAt: number };
+type ErrorSource = "general" | "code";
 
 export function useDrop() {
   const [generation, setGeneration] = useState(0);
@@ -28,7 +29,13 @@ export function useDrop() {
   const [route, setRoute] = useState<"direct" | "relay" | "checking">(
     "checking",
   );
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<{
+    message: string;
+    source: ErrorSource;
+  }>({ message: "", source: "general" });
+  const setError = (message: string, source: ErrorSource = "general") => {
+    setFailure({ message, source });
+  };
   const [joining, setJoining] = useState(false);
   const [transfers, setTransfers] = useState<Transfers>({});
   const engine = useRef<FileTransfer | null>(null);
@@ -68,7 +75,7 @@ export function useDrop() {
         );
       }
     }
-    setError(pendingInvite.current?.error ?? "");
+    setError(pendingInvite.current?.error ?? "", "code");
     setJoining(false);
     setTransfers({});
 
@@ -291,7 +298,10 @@ export function useDrop() {
             case "error":
               clearTimeout(joinTimer);
               setJoining(false);
-              setError(message.message);
+              setError(
+                message.message,
+                joinTimer !== undefined && !pc ? "code" : "general",
+              );
               break;
             case "peer_left":
               if (!connected)
@@ -325,7 +335,7 @@ export function useDrop() {
       joinTimer = setTimeout(() => {
         if (alive) {
           setJoining(false);
-          setError("Pairing timed out. Please try again.");
+          setError("Pairing timed out. Please try again.", "code");
         }
       }, 10_000);
     });
@@ -343,13 +353,14 @@ export function useDrop() {
     };
   }, [generation]);
 
-  const action = (fn: () => void) => {
+  const action = (fn: () => void, source: ErrorSource = "general") => {
     try {
       fn();
       setError("");
     } catch (error) {
       setError(
         error instanceof Error ? error.message : "Something went wrong.",
+        source,
       );
     }
   };
@@ -374,7 +385,14 @@ export function useDrop() {
     peer,
     status,
     route,
-    error,
+    error: failure.message,
+    errorSource: failure.source,
+    clearCodeError: () =>
+      setFailure((current) =>
+        current.source === "code"
+          ? { message: "", source: "general" }
+          : current,
+      ),
     joining,
     transfers,
     reset: () => {
@@ -391,7 +409,7 @@ export function useDrop() {
         socket.current.send(JSON.stringify({ type: "join", code }));
         socket.current.dispatchEvent(new Event("mochi-join"));
         setJoining(true);
-      }),
+      }, "code"),
     offer: (files: File[]) =>
       action(() => {
         if (status !== "connected" || !engine.current)

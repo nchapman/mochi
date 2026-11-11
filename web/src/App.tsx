@@ -142,6 +142,9 @@ export default function App() {
   const paired = drop.status === "connected";
   const pairing = drop.status === "connecting";
   const ended = drop.status === "expired" || drop.status === "disconnected";
+  const codeError =
+    drop.errorSource === "code" && drop.status === "waiting" ? drop.error : "";
+  const noticeError = (codeError ? "" : drop.error) || copyError;
   const sending =
     drop.transfers.outgoing?.status === "offered" ||
     drop.transfers.outgoing?.status === "transferring";
@@ -289,7 +292,11 @@ export default function App() {
                   <div className="join-row">
                     <PairingCodeInput
                       value={code}
-                      onChange={setCode}
+                      onChange={(value) => {
+                        setCode(value);
+                        drop.clearCodeError();
+                      }}
+                      error={codeError}
                       disabled={drop.status !== "waiting"}
                     />
                     <button
@@ -440,9 +447,9 @@ export default function App() {
             </div>
           </div>
         </section>
-        {(drop.error || copyError) && (
+        {noticeError && (
           <div className="notice" role="alert">
-            {drop.error || copyError}
+            {noticeError}
             {ended && (
               <button onClick={reset}>
                 Try again <ArrowRight size={14} />
