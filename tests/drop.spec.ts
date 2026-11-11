@@ -76,9 +76,13 @@ async function sendAndDownload(
   buffer: Buffer,
   name: string,
 ) {
+  const pickerOpened = sender.waitForEvent("filechooser");
   await sender
-    .getByLabel("Choose a file to send")
-    .setInputFiles({ name, mimeType: "application/octet-stream", buffer });
+    .getByRole("button", { name: "Choose a file", exact: true })
+    .click();
+  const picker = await pickerOpened;
+  expect(picker.isMultiple()).toBe(false);
+  await picker.setFiles({ name, mimeType: "application/octet-stream", buffer });
   await expect(receiver.getByText(name, { exact: true })).toBeVisible();
   await expect(
     receiver.getByRole("link", { name: "Download file" }),
