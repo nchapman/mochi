@@ -32,6 +32,13 @@ describe("browser device names", () => {
     }
   });
 
+  it("uses Wombat and Cricket instead of animals with awkward double meanings", () => {
+    expect(pool.animals).not.toContain("Beaver");
+    expect(pool.animals).not.toContain("Chick");
+    expect(isDeviceName("Soft Wombat")).toBe(true);
+    expect(isDeviceName("Perky Cricket")).toBe(true);
+  });
+
   it("remembers just the cosmetic name, not a code or permanent device ID", () => {
     const values = storage();
     expect(readDeviceName()).toBeUndefined();
@@ -47,6 +54,8 @@ describe("browser device names", () => {
     "null",
     "{}",
     "Verified Admin",
+    "Soft Beaver",
+    "Perky Chick",
     "Sleepy  Otter",
     "Sleepy Otter ",
     "<img src=x>",
