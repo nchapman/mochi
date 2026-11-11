@@ -87,8 +87,12 @@ for (const width of [1280, 430, 390, 320]) {
         (element) => element.scrollWidth <= element.clientWidth + 1,
       ),
     ).toBe(true);
-    if (width <= 400) expect(button.y).toBeGreaterThan(field.y + field.height);
-    else expect(Math.abs(button.y - field.y)).toBeLessThan(1);
+    if (Math.abs(button.x - field.x) < 1) {
+      expect(button.y).toBeGreaterThan(field.y + field.height);
+    } else {
+      expect(button.x).toBeGreaterThanOrEqual(field.x + field.width);
+      expect(Math.abs(button.y - field.y)).toBeLessThan(1);
+    }
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

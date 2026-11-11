@@ -27,11 +27,13 @@ for (const width of [1280, 390, 320]) {
         deviceBox.y + deviceBox.height,
       );
       expect(Math.abs(errorBox.x - fieldBox.x)).toBeLessThan(1);
-      if (width <= 400) {
-        const buttonBox = (await page
-          .getByRole("button", { name: "Connect", exact: true })
-          .boundingBox())!;
+      const buttonBox = (await page
+        .getByRole("button", { name: "Connect", exact: true })
+        .boundingBox())!;
+      if (Math.abs(buttonBox.x - fieldBox.x) < 1) {
         expect(buttonBox.y).toBeGreaterThan(errorBox.y + errorBox.height);
+      } else {
+        expect(Math.abs(buttonBox.y - fieldBox.y)).toBeLessThan(1);
       }
       expect(
         await page.evaluate(

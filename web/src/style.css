@@ -62,13 +62,13 @@ button {
 .app-shell {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 0 48px;
+  padding: 0 clamp(20px, 4vw, 40px);
 }
 .site-header {
   min-height: 82px;
   padding: 18px 0;
   margin-bottom: 28px;
-  gap: 20px;
+  gap: 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -79,7 +79,7 @@ button {
   flex-shrink: 0;
   align-items: center;
   gap: 10px;
-  font-size: 32px;
+  font-size: clamp(28px, 2.5vw, 32px);
   letter-spacing: -1.8px;
   font-weight: 750;
 }
@@ -98,7 +98,7 @@ button {
   max-width: 320px;
   margin: 0;
   color: #6f7864;
-  font-size: 12px;
+  font-size: clamp(11px, 1vw, 12px);
   line-height: 1.6;
   text-align: right;
 }
@@ -119,11 +119,11 @@ button {
   flex-direction: column;
 }
 .device-card {
-  padding: 22px 25px;
+  padding: 22px clamp(18px, 2vw, 25px);
   background: #fffefa;
 }
 .send-card {
-  padding: 22px 25px;
+  padding: 22px clamp(18px, 2vw, 25px);
   background: #f0f2e9;
 }
 .card-label {
@@ -412,9 +412,9 @@ button {
 }
 .own-code code {
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 23px;
+  font-size: 20px;
   font-weight: 500;
-  letter-spacing: 2px;
+  letter-spacing: 1.2px;
   white-space: nowrap;
 }
 .icon-button {
@@ -517,11 +517,12 @@ label {
 }
 .join-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
 }
 .code-field {
-  flex: 1;
+  flex: 3 1 190px;
   min-width: 0;
 }
 .code-error {
@@ -575,6 +576,7 @@ label {
   opacity: 0.42;
 }
 .join-button {
+  flex: 1 0 auto;
   min-height: 48px;
   padding: 10px 15px;
   font-size: 12px;
@@ -587,7 +589,7 @@ label {
   flex-direction: column;
   justify-content: center;
   text-align: center;
-  min-height: 300px;
+  min-height: clamp(260px, 25vw, 300px);
   flex: 1;
   margin: 22px 0 0;
   padding: 20px 10px;
@@ -1095,93 +1097,17 @@ label {
     transform: rotate(360deg);
   }
 }
-@media (min-width: 1400px) {
-  .site-header {
-    min-height: 90px;
-  }
-}
-@media (max-width: 900px) {
-  .app-shell {
-    padding: 0 24px;
-  }
-  .drop-workspace {
-    gap: 14px;
-  }
-  .device-card,
-  .send-card {
-    padding: 18px;
-  }
-  .own-code code {
-    font-size: 20px;
-    letter-spacing: 1.2px;
-  }
-  .device-identity {
-    gap: 12px;
-  }
-  .identity-text h2 {
-    font-size: 19px;
-  }
-  .card-label {
-    font-size: 8px;
-    letter-spacing: 1px;
-  }
-  .file-limit {
-    font-size: 8px;
-  }
-}
 @media (max-width: 650px) {
-  .app-shell {
-    padding: 0 20px;
-  }
-  .site-header {
-    min-height: 76px;
-    padding: 14px 0;
-    margin-bottom: 20px;
-    gap: 8px;
-  }
-  .header-description {
-    max-width: 190px;
-    font-size: 11px;
-  }
   .header-description span {
     display: block;
     white-space: nowrap;
   }
-  .wordmark {
-    font-size: 28px;
-  }
   .drop-workspace {
     grid-template-columns: 1fr;
-    gap: 16px;
-    max-width: 430px;
-    margin: 0 auto;
-  }
-  .device-card,
-  .send-card {
-    padding: 20px 22px;
-  }
-  .device-identity {
-    margin: 22px 0;
-    gap: 17px;
-  }
-  .identity-text h2 {
-    font-size: 23px;
-  }
-  .own-code code {
-    font-size: 25px;
-    letter-spacing: 2px;
-  }
-  .card-label {
-    font-size: 9px;
-  }
-  .drop-zone {
-    min-height: 260px;
   }
   .how-steps {
     grid-template-columns: 1fr;
     gap: 20px;
-    max-width: 360px;
-    margin: 0 auto;
     text-align: left;
   }
   .how-steps li {
@@ -1196,29 +1122,6 @@ label {
   .how-steps p {
     max-width: none;
     margin: 0;
-  }
-  .notice {
-    font-size: 11px;
-    align-items: flex-start;
-  }
-  .paired-panel {
-    min-height: 220px;
-  }
-  .device-connection {
-    min-height: 290px;
-    padding: 24px 0 4px;
-  }
-  .connection-device h3 {
-    font-size: 20px;
-  }
-  .file-limit {
-    font-size: 9px;
-  }
-}
-@media (max-width: 400px) {
-  .join-row {
-    flex-direction: column;
-    align-items: stretch;
   }
 }
 .replacement-warning {
