@@ -28,7 +28,7 @@ Allow these **inbound** ports in both the provider firewall and host firewall:
 | TCP 80           | Caddy HTTP redirects and ACME HTTP challenges |
 | TCP 443          | Caddy HTTPS/WSS and ACME TLS challenges       |
 | UDP and TCP 3478 | Coturn STUN/TURN                              |
-| UDP 49160–49259  | Coturn relay allocations                      |
+| UDP 49160–53255  | Coturn relay allocations                      |
 
 Also retain your own restricted SSH/management access. **Do not expose port 3000 or Caddy's admin port 2019.** Docker-published ports can bypass some host-firewall frontends; verify the actual rules and use provider firewalls too.
 
@@ -167,13 +167,13 @@ To add TURN-over-TLS later, provision and renew a certificate/key for coturn, co
 
 `deploy/turnserver.conf` starts with:
 
-- 4 allocations per issued username, 16 allocations globally. Browsers may allocate both UDP and TCP candidate paths, so these are not user/drop counts.
+- 4 allocations per issued username, 1,024 allocations globally, with 4,096 UDP relay ports (49160–53255). Browsers may allocate both UDP and TCP candidate paths, so these are not user/drop counts.
 - `max-bps=10000000`: 10 MB/s per allocation; input and output are accounted separately.
 - `bps-capacity=0`: no aggregate per-allocation bandwidth reservations. The mandatory Linux host shaper, accounting, and expiring budget gate provide the aggregate controls instead.
 - Denials for private, loopback, link-local/metadata, reserved, multicast, and IPv6 peer destinations. Only IPv4 relay sockets are configured.
 - No coturn admin CLI, anonymous relay authentication, TLS/DTLS listener, or RFC 6062 TCP relay endpoints. TCP **client connections** for WebRTC remain supported.
 
-The allocation quotas intentionally remain unchanged until concurrency/load testing and host sizing justify raising them. Higher speed ceilings do not establish thousand-user capacity. Tune quotas and rates to your host and expected traffic. A paired browser gets a unique, 15-minute credential, not an authenticated user account. Someone can pair repeatedly to get more credentials; global limits and provider-level traffic controls still matter. These rates are **not monthly byte quotas**, and the app's 100 MB relay-drop limit is not a server bandwidth cap.
+These are configured ceilings, not demonstrated simultaneous-user capacity. Browser candidate gathering can consume multiple allocations per device, and the current host still needs sustained load testing before claiming thousand-user capacity. Tune quotas and rates to your host and expected traffic. A paired browser gets a unique, 15-minute credential, not an authenticated user account. Someone can pair repeatedly to get more credentials; global limits and provider-level traffic controls still matter. These rates are **not monthly byte quotas**, and the app's 100 MB relay-drop limit is not a server bandwidth cap.
 
 Destination filtering is defense in depth, not network isolation. Publicly addressed services may still be sensitive, and coturn intentionally permits public peer destinations. Apply appropriate host/provider egress rules, protect metadata endpoints, and keep the host dedicated where practical. Do not enable loopback peers or add broad allowlist exceptions in production. Host networking means coturn shares the host network namespace with only `NET_BIND_SERVICE` retained (required by the upstream binary's file capability).
 

@@ -140,6 +140,19 @@ class AccountingTests(unittest.TestCase):
 
 
 class ConfigurationTests(unittest.TestCase):
+    def test_production_relay_range_matches_guard_and_has_quota_headroom(self):
+        directory = Path(__file__).parent
+        guard = json.loads((directory / "traffic.example.json").read_text())
+        settings = dict(
+            line.split("=", 1)
+            for line in (directory / "turnserver.conf").read_text().splitlines()
+            if line and not line.startswith("#") and "=" in line
+        )
+        self.assertEqual(int(settings["min-port"]), guard["relay_min_port"])
+        self.assertEqual(int(settings["max-port"]), guard["relay_max_port"])
+        ports = guard["relay_max_port"] - guard["relay_min_port"] + 1
+        self.assertGreaterEqual(ports, 2 * int(settings["total-quota"]))
+
     def test_accepts_expected_configuration(self):
         self.assertEqual(traffic.validate_config(config()), config())
 
