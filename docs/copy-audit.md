@@ -46,17 +46,17 @@ Remove the hero headline. Use one explanation on the right side of the header: *
 
 ## QR and connected states
 
-| Existing message                                                                             | Decision                                                            |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| “Point your other device's camera here. You'll connect automatically.”                       | Shorten to “Scan with your other device's camera to connect.”       |
-| “Same code. Same expiry. Just less typing.”                                                  | Remove.                                                             |
-| Localhost warning explaining why a phone cannot reach the address                            | Keep: essential troubleshooting.                                    |
-| “Connecting…” / “Connected”                                                                  | Keep.                                                               |
-| “Finding a path between you.”                                                                | Remove: duplicates the connecting state.                            |
-| “Ready to send, both ways.”                                                                  | Explain that either device can send in the first how-it-works card. |
-| “This device” / “Other device”                                                               | Keep.                                                               |
-| “Setting up your secure connection”                                                          | Keep as connection detail.                                          |
-| “Encrypted · Direct connection” / “Encrypted · TURN relay” / “Encrypted · WebRTC connection” | Keep actual route/status information.                               |
+| Existing message                                                            | Decision                                                            |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| “Point your other device's camera here. You'll connect automatically.”      | Shorten to “Scan with your other device's camera to connect.”       |
+| “Same code. Same expiry. Just less typing.”                                 | Remove.                                                             |
+| Localhost warning explaining why a phone cannot reach the address           | Keep: essential troubleshooting.                                    |
+| “Connecting…” / “Connected”                                                 | Keep.                                                               |
+| “Finding a path between you.”                                               | Remove: duplicates the connecting state.                            |
+| “Ready to send, both ways.”                                                 | Explain that either device can send in the first how-it-works card. |
+| “This device” / “Other device”                                              | Keep.                                                               |
+| “Setting up your secure connection”                                         | Keep as connection detail.                                          |
+| “Encrypted · Direct” / “Encrypted · Relayed” / “Encrypted · Checking route” | Keep actual route/status information.                               |
 
 ## Sending card
 

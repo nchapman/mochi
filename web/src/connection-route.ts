@@ -1,5 +1,16 @@
 import type { ConnectionRoute } from "./protocol";
 
+function routeFromCandidates(
+  local: string | null | undefined,
+  remote: string | null | undefined,
+): ConnectionRoute {
+  if (local === "relay" || remote === "relay") return "relay";
+  const directTypes = ["host", "srflx", "prflx"];
+  return directTypes.includes(local ?? "") && directTypes.includes(remote ?? "")
+    ? "direct"
+    : "checking";
+}
+
 /** Missing candidates or an unselected/failed pair are not proof of a direct route. */
 export function routeFromStats(stats: RTCStatsReport): ConnectionRoute {
   const routes: ConnectionRoute[] = [];
@@ -8,21 +19,11 @@ export function routeFromStats(stats: RTCStatsReport): ConnectionRoute {
     const pair = stats.get(report.selectedCandidatePairId);
     const local = pair && stats.get(pair.localCandidateId);
     const remote = pair && stats.get(pair.remoteCandidateId);
-    if (pair?.state !== "succeeded") {
-      routes.push("checking");
-    } else if (
-      local?.candidateType === "relay" ||
-      remote?.candidateType === "relay"
-    ) {
-      routes.push("relay");
-    } else if (
-      ["host", "srflx", "prflx"].includes(local?.candidateType) &&
-      ["host", "srflx", "prflx"].includes(remote?.candidateType)
-    ) {
-      routes.push("direct");
-    } else {
-      routes.push("checking");
-    }
+    routes.push(
+      pair?.state === "succeeded"
+        ? routeFromCandidates(local?.candidateType, remote?.candidateType)
+        : "checking",
+    );
   });
   if (routes.includes("relay")) return "relay";
   return routes.length > 0 && routes.every((route) => route === "direct")
@@ -35,6 +36,15 @@ export async function readConnectionRoute(
   pc: RTCPeerConnection | null,
 ): Promise<ConnectionRoute> {
   if (pc?.connectionState !== "connected") return "checking";
+  try {
+    // The data channel's active ICE pair avoids lagging or incomplete stats.
+    // Older browsers can still use the stats path below.
+    const pair = pc.sctp?.transport.iceTransport.getSelectedCandidatePair?.();
+    const route = routeFromCandidates(pair?.local.type, pair?.remote.type);
+    if (route !== "checking") return route;
+  } catch {
+    // Some browsers expose the API but cannot provide a selected pair yet.
+  }
   let deadline: ReturnType<typeof setTimeout> | undefined;
   try {
     // Route discovery must not indefinitely block offering or receiving files.

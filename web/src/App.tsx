@@ -107,10 +107,10 @@ function DeviceConnection({
           <>
             <ShieldCheck size={14} aria-hidden="true" />
             {route === "relay"
-              ? "Encrypted · TURN relay"
+              ? "Encrypted · Relayed"
               : route === "direct"
-                ? "Encrypted · Direct connection"
-                : "Encrypted · WebRTC connection"}
+                ? "Encrypted · Direct"
+                : "Encrypted · Checking route"}
           </>
         )}
       </span>
@@ -242,7 +242,7 @@ export default function App() {
                 name={drop.name || "Little Mochi"}
                 peer={drop.peer}
                 connecting={pairing}
-                route={drop.route}
+                route={drop.displayRoute}
                 reset={reset}
                 shuffleName={drop.shuffleName}
               />

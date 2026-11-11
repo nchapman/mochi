@@ -113,6 +113,83 @@ async function sendAndDownload(
   ).toBeVisible();
 }
 
+test("route badges survive reporting gaps but follow confirmed route changes", async ({
+  browser,
+}) => {
+  const p = await devices(browser);
+  try {
+    await expect(
+      p.sender.getByText("Encrypted · Direct", { exact: true }),
+    ).toBeVisible();
+    await p.sender.evaluate(() => {
+      sessionStorage.setItem("mochi-test-route", "relay");
+      const icePrototype = window.RTCIceTransport?.prototype;
+      if (icePrototype?.getSelectedCandidatePair) {
+        icePrototype.getSelectedCandidatePair = () => null;
+      }
+      RTCPeerConnection.prototype.getStats = async () => {
+        const mode = sessionStorage.getItem("mochi-test-route");
+        if (mode === "missing") {
+          const count =
+            Number(sessionStorage.getItem("mochi-test-route-gaps") ?? 0) + 1;
+          sessionStorage.setItem("mochi-test-route-gaps", String(count));
+          if (count % 2 === 0) throw new Error("Temporary stats failure");
+          return new Map();
+        }
+        return new Map<string, Record<string, unknown>>([
+          ["transport", { type: "transport", selectedCandidatePairId: "pair" }],
+          [
+            "pair",
+            {
+              type: "candidate-pair",
+              state: "succeeded",
+              localCandidateId: "local",
+              remoteCandidateId: "remote",
+            },
+          ],
+          [
+            "local",
+            {
+              type: "local-candidate",
+              candidateType: mode === "relay" ? "relay" : "host",
+            },
+          ],
+          ["remote", { type: "remote-candidate", candidateType: "host" }],
+        ]);
+      };
+    });
+    await expect(
+      p.sender.getByText("Encrypted · Relayed", { exact: true }),
+    ).toBeVisible();
+    await p.sender.evaluate(() =>
+      sessionStorage.setItem("mochi-test-route", "missing"),
+    );
+    // Observe several complete polling cycles, including empty reports and rejection.
+    await expect
+      .poll(() =>
+        p.sender.evaluate(() =>
+          Number(sessionStorage.getItem("mochi-test-route-gaps")),
+        ),
+      )
+      .toBeGreaterThanOrEqual(3);
+    await expect(
+      p.sender.getByText("Encrypted · Relayed", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      p.sender.getByText("Up to 20 files · 100 MB total"),
+    ).toBeVisible();
+    await p.sender.evaluate(() =>
+      sessionStorage.setItem("mochi-test-route", "direct"),
+    );
+    await expect(
+      p.sender.getByText("Encrypted · Direct", { exact: true }),
+    ).toBeVisible();
+    expect(p.errors).toEqual([]);
+  } finally {
+    await p.close();
+  }
+});
+
 for (const relay of [false, "udp", "tcp"] as const) {
   test(`transfers exact bytes over ${relay ? `external TURN (${relay})` : "direct WebRTC"}`, async ({
     browser,
@@ -121,7 +198,7 @@ for (const relay of [false, "udp", "tcp"] as const) {
     try {
       await expect(
         p.sender.getByText(
-          relay ? "Encrypted · TURN relay" : "Encrypted · Direct connection",
+          relay ? "Encrypted · Relayed" : "Encrypted · Direct",
           { exact: true },
         ),
       ).toBeVisible();

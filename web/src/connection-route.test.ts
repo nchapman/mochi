@@ -22,6 +22,54 @@ function stats(local = "host", remote = "srflx") {
 afterEach(() => vi.useRealTimers());
 
 describe("connection route limits", () => {
+  it.each([
+    ["host", "srflx", "direct"],
+    ["relay", "host", "relay"],
+    ["host", "relay", "relay"],
+  ])(
+    "reads the active ICE pair without waiting for stats (%s / %s)",
+    async (local, remote, expected) => {
+      const getStats = vi.fn().mockResolvedValue(new Map());
+      const pc = {
+        connectionState: "connected",
+        sctp: {
+          transport: {
+            iceTransport: {
+              getSelectedCandidatePair: () => ({
+                local: { type: local },
+                remote: { type: remote },
+              }),
+            },
+          },
+        },
+        getStats,
+      } as unknown as RTCPeerConnection;
+      expect(await readConnectionRoute(pc)).toBe(expected);
+      expect(getStats).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["missing", "unknown", "throws"])(
+    "falls back to stats when the active ICE pair %s",
+    async (mode) => {
+      const pc = {
+        connectionState: "connected",
+        sctp: {
+          transport: {
+            iceTransport: {
+              getSelectedCandidatePair: () => {
+                if (mode === "throws") throw new Error("unavailable");
+                return mode === "missing" ? null : { local: {}, remote: {} };
+              },
+            },
+          },
+        },
+        getStats: vi.fn().mockResolvedValue(stats("relay")),
+      } as unknown as RTCPeerConnection;
+      expect(await readConnectionRoute(pc)).toBe("relay");
+    },
+  );
+
   it("falls back if stats stall and ignores a late result", async () => {
     vi.useFakeTimers();
     let resolve!: (report: RTCStatsReport) => void;

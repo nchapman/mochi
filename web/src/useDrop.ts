@@ -28,6 +28,7 @@ export function useDrop() {
   const [peer, setPeer] = useState("");
   const [status, setStatus] = useState<Status>("loading");
   const [route, setRoute] = useState<ConnectionRoute>("checking");
+  const [displayRoute, setDisplayRoute] = useState<ConnectionRoute>("checking");
   const [failure, setFailure] = useState<{
     message: string;
     source: ErrorSource;
@@ -54,8 +55,16 @@ export function useDrop() {
     const sample = ++routeSample.current;
     const next = await readConnectionRoute(pc);
     // A slower background sample must not overwrite a newer offer/accept check.
-    if (connection.current === pc && routeSample.current === sample)
+    if (connection.current === pc && routeSample.current === sample) {
       setRoute(next);
+      // A missing observation isn't a route change. Retain only the badge;
+      // admission and size limits still use the fresh, conservative sample.
+      setDisplayRoute((previous) =>
+        next === "checking" && pc.connectionState === "connected"
+          ? previous
+          : next,
+      );
+    }
     return next;
   };
 
@@ -74,6 +83,7 @@ export function useDrop() {
     setPeer("");
     setStatus("loading");
     setRoute("checking");
+    setDisplayRoute("checking");
     // Keep the invite across StrictMode's effect replay, consume it only once
     // the live socket is ready, and remove the bearer code from browser history.
     if (pendingInvite.current === undefined) {
@@ -408,6 +418,7 @@ export function useDrop() {
     peer,
     status,
     route,
+    displayRoute,
     error: failure.message,
     errorSource: failure.source,
     clearCodeError: () =>

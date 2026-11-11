@@ -66,7 +66,7 @@ for (const relay of [false, true]) {
       receiver.on("pageerror", (error) => errors.push(error.message));
       await expect(
         receiver.getByText(
-          relay ? "Encrypted · TURN relay" : "Encrypted · Direct connection",
+          relay ? "Encrypted · Relayed" : "Encrypted · Direct",
           { exact: true },
         ),
       ).toBeVisible();
@@ -211,6 +211,15 @@ test("a 250 MB direct drop saves exact bytes and prepares its ZIP automatically"
     await writeFile(notePath, note);
     const expectedHash = await fileHash(largePath);
     await b.addInitScript(() => {
+      const icePrototype = window.RTCIceTransport?.prototype;
+      const selectedPair = icePrototype?.getSelectedCandidatePair;
+      if (selectedPair) {
+        icePrototype.getSelectedCandidatePair = function () {
+          return sessionStorage.getItem("mochi-test-hide-stats")
+            ? null
+            : selectedPair.call(this);
+        };
+      }
       const getStats = RTCPeerConnection.prototype.getStats;
       RTCPeerConnection.prototype.getStats = function (selector) {
         if (sessionStorage.getItem("mochi-test-hide-stats"))
@@ -280,6 +289,15 @@ for (const relay of [false, true]) {
       for (const context of [a, b])
         await context.addInitScript((forceRelay) => {
           if (!forceRelay) sessionStorage.setItem("mochi-test-hide-stats", "1");
+          const icePrototype = window.RTCIceTransport?.prototype;
+          const selectedPair = icePrototype?.getSelectedCandidatePair;
+          if (selectedPair) {
+            icePrototype.getSelectedCandidatePair = function () {
+              return sessionStorage.getItem("mochi-test-hide-stats")
+                ? null
+                : selectedPair.call(this);
+            };
+          }
           const Original = RTCPeerConnection;
           window.RTCPeerConnection = class extends Original {
             constructor(config?: RTCConfiguration) {
@@ -326,6 +344,9 @@ for (const relay of [false, true]) {
         receiver.getByRole("region", { name: "Incoming drop" }),
       ).toHaveCount(0);
       if (!relay) {
+        await expect(
+          sender.getByText("Encrypted · Direct", { exact: true }),
+        ).toBeVisible();
         // A stale Direct label must not authorize a large drop or hang the UI if stats stall.
         await sender.evaluate(() =>
           sessionStorage.setItem("mochi-test-hide-stats", "stall"),
@@ -337,6 +358,10 @@ for (const relay of [false, true]) {
         );
         await expect(
           sender.getByText("Up to 20 files · 100 MB total"),
+        ).toBeVisible();
+        // Missing observations aren't evidence that a connected route changed.
+        await expect(
+          sender.getByText("Encrypted · Direct", { exact: true }),
         ).toBeVisible();
         await expect(
           receiver.getByRole("region", { name: "Incoming drop" }),
