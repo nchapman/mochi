@@ -1,0 +1,140 @@
+# Deploy with Docker Compose
+
+The included stack runs **Caddy + Mochi + coturn**, with no Cloudflare or other tunnel. It targets a **Linux VPS with a reachable public IPv4 address**. Docker Desktop/VM networking is useful for local checks, but is not the production network topology described here.
+
+```text
+Browser ── HTTPS/WSS :443 ── Caddy ── private network ── Mochi :3000
+Browser ── encrypted WebRTC ── other browser
+                         or ── coturn ── other browser
+```
+
+Caddy manages HTTPS certificates for the website. Coturn is a separate public service; it does not run behind Caddy. File contents remain DTLS-encrypted even when relayed. There is no file storage volume.
+
+## 1. Prepare the host and DNS
+
+Install Docker Engine with the Compose plugin, Git, and OpenSSL. Clone the repository on the host. Use a current Compose version that supports `depends_on: condition: service_healthy` and `docker compose up --wait`.
+
+Create DNS **A records** for both names, pointing to the VPS's public IPv4:
+
+- `drop.example.com` — the website.
+- `turn.example.com` — STUN/TURN.
+
+Use ordinary DNS records, with no CDN proxy. Do not publish AAAA records for this IPv4-only starter configuration. The host needs outbound DNS, HTTPS for Caddy's certificate issuance/renewal, and UDP to WebRTC peers. Keep the host clock synchronized.
+
+Allow these **inbound** ports in both the provider firewall and host firewall:
+
+| Ports            | Service                                       |
+| ---------------- | --------------------------------------------- |
+| TCP 80           | Caddy HTTP redirects and ACME HTTP challenges |
+| TCP 443          | Caddy HTTPS/WSS and ACME TLS challenges       |
+| UDP and TCP 3478 | Coturn STUN/TURN                              |
+| UDP 49160–49259  | Coturn relay allocations                      |
+
+Also retain your own restricted SSH/management access. **Do not expose port 3000 or Caddy's admin port 2019.** Docker-published ports can bypass some host-firewall frontends; verify the actual rules and use provider firewalls too.
+
+Coturn uses Linux **host networking** to avoid Docker NAT and relay-to-relay hairpin surprises. It binds only the configured IPv4, not every host interface. The relay port range is in `deploy/turnserver.conf`; changing it also requires updating your firewall/NAT.
+
+If the host is behind 1:1 NAT, forward every listed port without changing its number, set `TURN_RELAY_IP` to the host's actual local IPv4, and ensure the network supports reaching the public relay address from the host itself. A shared/CGNAT connection without inbound forwarding is not supported by this recipe.
+
+## 2. Configure the stack
+
+```sh
+cp .env.example .env
+chmod 600 .env
+openssl rand -hex 32
+```
+
+Edit `.env` and fill in:
+
+```dotenv
+MOCHI_DOMAIN=drop.example.com
+TURN_DOMAIN=turn.example.com
+TURN_PUBLIC_IP=YOUR_PUBLIC_IPV4
+# Empty when TURN_PUBLIC_IP is directly assigned to the host interface.
+TURN_RELAY_IP=
+ACME_EMAIL=you@example.com
+TURN_SECRET=PASTE_THE_64_HEX_CHARACTERS_HERE
+```
+
+Use bare hostnames, with no scheme, path, or port. `TURN_PUBLIC_IP` must actually reach the host; it does not configure routing or NAT. The coturn entrypoint rejects malformed IPv4 values and requires a 64-character hexadecimal secret. Mochi and coturn receive the same secret automatically.
+
+`.env` is Git-ignored and excluded from the Docker build context. Treat it as a secret: do not share expanded `docker compose config` output or container inspection output, which can include environment values. Docker/root administrators can access container secrets. Coturn's entrypoint writes its secret-bearing config to a private file in tmpfs, not into the image or process command line.
+
+The stack uses `172.30.90.0/24` as its internal backend subnet, with Caddy at `.2` and Mochi at `.3`. If that overlaps an existing Docker/VPN/LAN subnet, change the subnet, both static IPs, and `MOCHI_TRUSTED_PROXY` together in `compose.yaml`. Never broadly trust every private address as a proxy.
+
+## 3. Build and start
+
+```sh
+docker compose config --quiet
+docker compose up -d --build --wait
+docker compose ps
+docker compose logs --tail=100 caddy mochi coturn
+```
+
+The multi-stage `Dockerfile` builds the frontend with Node, then embeds it in the Rust executable. The runtime contains no Node process, source tree, or build tools; Mochi runs as an unprivileged user with a read-only filesystem. The stack limits container memory/process counts and rotates Docker logs. Caddy persists certificate/account data in named volumes.
+
+Open `https://drop.example.com`. Caddy obtains a publicly trusted certificate once DNS and inbound ports are correct. `up --wait` checks app/relay readiness, **not** successful public certificate issuance, firewall reachability, or NAT traversal; inspect Caddy's logs and test from outside the host.
+
+Caddy overwrites incoming `X-Forwarded-For` with the actual TCP client address. Mochi trusts only Caddy's fixed backend IP, preserving per-client admission limits without accepting visitor-supplied identities. Mochi has no published host port and no outbound network on its internal-only backend network.
+
+## 4. Verify from real networks
+
+- Open the app on two devices on different networks, pair, transfer, and save files.
+- Check both direct and relayed routes. A successful direct transfer does not prove coturn works.
+- Test forced relay with a WebRTC diagnostic client using fresh Mochi-issued credentials; those credentials are bearer secrets and should not be pasted into third-party sites.
+- Confirm UDP and TCP relay paths work and that private/metadata destinations cannot be reached.
+- Confirm unexpected host ports are closed and the public site does not honor forged forwarding headers.
+
+The repository's browser suite independently tests UDP/TCP relay with a local coturn fixture (`mise run e2e`). It cannot establish your public DNS, certificate, firewall, NAT, or phone-lifecycle behavior.
+
+### TCP is not TLS
+
+This starter advertises `turn:` over UDP and TCP on 3478. It deliberately **does not advertise `turns:` or open 5349**. Caddy's website certificate does not automatically provide TURN TLS, and vanilla Caddy's HTTP proxy cannot carry TURN TCP traffic. Some restrictive networks will still fail.
+
+To add TURN-over-TLS later, provision and renew a certificate/key for coturn, configure coturn's TLS listener, remove its `no-tls` setting, publish/allow that listener, and add the corresponding `turns:` URL to Mochi. Sharing public port 443 with Caddy requires a different IP or a deliberately designed layer-4 routing setup; do not point a `turns:` URL at the website listener.
+
+## Limits and abuse controls
+
+`deploy/turnserver.conf` starts with:
+
+- 4 allocations per issued username, 16 allocations globally. Browsers may allocate both UDP and TCP candidate paths, so these are not user/drop counts.
+- `max-bps=1000000`: 1 MB/s per allocation; input and output are accounted separately.
+- `bps-capacity=16000000`: coturn's server-wide bandwidth capacity setting, also accounting input/output separately.
+- Denials for private, loopback, link-local/metadata, reserved, multicast, and IPv6 peer destinations. Only IPv4 relay sockets are configured.
+- No coturn admin CLI, anonymous relay authentication, TLS/DTLS listener, or RFC 6062 TCP relay endpoints. TCP **client connections** for WebRTC remain supported.
+
+Tune quotas and rates to your host and expected traffic. A paired browser gets a unique, 15-minute credential, not an authenticated user account. Someone can pair repeatedly to get more credentials; global limits and provider-level traffic controls still matter. These rates are **not monthly byte quotas**, and the app's 100 MB relay-drop limit is not a server bandwidth cap.
+
+Destination filtering is defense in depth, not network isolation. Publicly addressed services may still be sensitive, and coturn intentionally permits public peer destinations. Apply appropriate host/provider egress rules, protect metadata endpoints, and keep the host dedicated where practical. Do not enable loopback peers or add broad allowlist exceptions in production. Host networking means coturn shares the host network namespace with only `NET_BIND_SERVICE` retained (required by the upstream binary's file capability).
+
+Caddy here supplies TLS and reverse proxying—not a CDN/WAF or volumetric DDoS shield. Mochi retains its HTTP, WebSocket, connection, and pairing limits. Use a provider with network-level protections and monitor traffic/egress costs.
+
+## Updates, shutdown, and secrets
+
+```sh
+git pull
+docker compose pull caddy coturn
+docker compose build --pull mochi
+docker compose up -d --wait
+```
+
+Image versions and build toolchains are explicit in `compose.yaml` and `Dockerfile`. Review and update them for security fixes; pulling an exact version tag does not upgrade to a newer release. Keep Dockerfile Node/Rust versions aligned with `mise.toml`.
+
+Save pending downloads before deploying or stopping the stack: restarts can disconnect signaling or active relays. Stop with `docker compose down`. Do **not** add `-v` during routine updates: it deletes Caddy's certificate/account volumes and can cause unnecessary certificate issuance/rate limits.
+
+To rotate the shared secret, update `.env`, then recreate both services:
+
+```sh
+docker compose up -d --force-recreate mochi coturn
+```
+
+Treat rotation/restarts as disruptive to in-flight drops. Credential expiry alone is not immediate revocation of existing allocations. Back up `.env` securely and preserve Caddy's volumes.
+
+## App image without Compose
+
+```sh
+docker build -t mochi:local .
+docker run --rm -p 127.0.0.1:3000:3000 mochi:local
+```
+
+This runs direct-only Mochi on localhost, with its default STUN discovery. Supply the documented `MOCHI_*` environment variables for another reverse proxy or external TURN deployment. The image contains a `/healthz` health check. HTTPS is still required outside localhost.

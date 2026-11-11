@@ -37,6 +37,12 @@ mise run start
 
 Open **http://127.0.0.1:3000**. The binary embeds all frontend assets, even in debug builds. Always run `npm run build` before a standalone `cargo build`, `cargo run`, or `cargo test`; `mise run build`, `check`, `dev`, and `e2e` do this for you.
 
+### Deploy with Docker Compose
+
+The repository includes a multi-stage `Dockerfile` and a **Caddy + Mochi + coturn** Compose stack for a public IPv4 Linux VPS. Caddy provides automatic HTTPS, Mochi stays on a private network, and coturn handles relay traffic separately. No Cloudflare or tunnel is required.
+
+Follow **[the deployment guide](docs/deployment.md)** for DNS, `.env`, firewall rules, secret generation, and startup. The initial stack supports TURN over UDP/TCP, not TURN-over-TLS; Caddy's website HTTPS does not provide TURN TLS.
+
 ### Use two actual devices
 
 Browsers require a **secure context** for this app: HTTPS, except on localhost. Plain HTTP to a LAN IP is not supported. Put Mochi behind an HTTPS reverse proxy (Caddy, for example):

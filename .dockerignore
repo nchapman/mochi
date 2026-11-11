@@ -1,0 +1,21 @@
+# Allowlist build inputs. In particular, never send .env, deployment secrets,
+# Git history, local dependencies, test output, or agent state to the builder.
+**
+!Dockerfile
+!Cargo.toml
+!Cargo.lock
+!package.json
+!package-lock.json
+!tsconfig.json
+!playwright.config.ts
+!vitest.config.ts
+!src/
+!src/**
+!web/
+!web/**
+!tests/
+!tests/**
+web/dist/
+**/node_modules/
+**/*.tsbuildinfo
+**/.env*
