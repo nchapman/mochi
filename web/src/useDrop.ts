@@ -228,7 +228,7 @@ export function useDrop() {
                 void updateRoute();
                 if (pc?.connectionState === "failed")
                   fail(
-                    "These networks could not connect. Try another network or enable TURN on the server.",
+                    "These networks could not connect. Try another network or configure an external TURN server.",
                   );
                 if (pc?.connectionState === "disconnected")
                   disconnectTimer = setTimeout(
@@ -242,7 +242,7 @@ export function useDrop() {
               connectionTimer = setTimeout(
                 () =>
                   fail(
-                    "These networks could not connect. Try another network or enable TURN on the server.",
+                    "These networks could not connect. Try another network or configure an external TURN server.",
                   ),
                 35_000,
               );

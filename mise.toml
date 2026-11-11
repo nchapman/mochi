@@ -19,7 +19,7 @@ description = "Lint and build frontend, run unit tests, format checks, and Rust 
 run = "npm run check"
 
 [tasks.e2e]
-description = "Run real browser file-transfer tests (install browsers first)"
+description = "Run real browser file-transfer tests (requires browsers and coturn)"
 run = "npm run test:e2e"
 
 [tasks.build]

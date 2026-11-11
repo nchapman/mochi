@@ -1,11 +1,10 @@
-mod logging;
+mod ice;
 mod names;
 mod pairing;
 mod rate_limit;
-mod relay;
 
 use std::{
-    net::{IpAddr, Ipv4Addr, SocketAddr},
+    net::{IpAddr, SocketAddr},
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
@@ -45,18 +44,8 @@ struct Options {
         default_value = "stun:stun.l.google.com:19302"
     )]
     stun_url: String,
-    /// Enable embedded UDP TURN, advertising this reachable IPv4 address.
-    #[arg(long, env = "MOCHI_TURN_PUBLIC_IP")]
-    turn_public_ip: Option<Ipv4Addr>,
-    #[arg(long, default_value_t = 3478)]
-    turn_port: u16,
-    #[arg(long, default_value_t = 49160)]
-    turn_min_port: u16,
-    #[arg(long, default_value_t = 49259)]
-    turn_max_port: u16,
-    /// UNSAFE on public hosts: allow TURN to reach private networks (local testing only).
-    #[arg(long)]
-    turn_allow_private_peers: bool,
+    #[command(flatten)]
+    turn: ice::TurnOptions,
 }
 
 #[derive(Embed)]
@@ -68,7 +57,7 @@ struct AppState {
     origin: Option<String>,
     trusted_proxies: Vec<IpAddr>,
     stun_url: String,
-    relay: Option<relay::Relay>,
+    turn: Option<ice::TurnConfig>,
     connections: Arc<tokio::sync::Semaphore>,
     admission: Mutex<HttpAdmission>,
 }
@@ -111,7 +100,12 @@ impl Default for HttpAdmission {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    logging::init();
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "mochi=info".into()),
+        )
+        .init();
     let options = Options::parse();
     if let Some(origin) = &options.origin {
         let uri: Uri = origin.parse()?;
@@ -124,25 +118,13 @@ async fn main() -> anyhow::Result<()> {
             "--origin must be an exact http(s) origin without a trailing slash"
         );
     }
-    let relay = match options.turn_public_ip {
-        Some(ip) => Some(
-            relay::Relay::start(
-                ip,
-                options.turn_port,
-                options.turn_min_port,
-                options.turn_max_port,
-                options.turn_allow_private_peers,
-            )
-            .await?,
-        ),
-        None => None,
-    };
+    let turn = options.turn.build()?;
     let state = Arc::new(AppState {
         lobby: Mutex::new(Lobby::default()),
         origin: options.origin,
         trusted_proxies: options.trusted_proxy,
         stun_url: options.stun_url,
-        relay,
+        turn,
         connections: Arc::new(tokio::sync::Semaphore::new(2048)),
         admission: Mutex::default(),
     });
@@ -165,9 +147,6 @@ async fn main() -> anyhow::Result<()> {
     })
     .await;
     sweeper.abort();
-    if let Some(relay) = &state.relay {
-        relay.close().await?;
-    }
     result?;
     Ok(())
 }
@@ -321,8 +300,8 @@ async fn connection(socket: WebSocket, state: Arc<AppState>, ip: IpAddr) {
                 if paired {
                     let mut ice_servers = vec![];
                     if !state.stun_url.is_empty() { ice_servers.push(serde_json::json!({ "urls": state.stun_url })); }
-                    if let Some(relay) = &state.relay {
-                        match relay.ice_server() {
+                    if let Some(turn) = &state.turn {
+                        match turn.ice_server() {
                             Ok(server) => ice_servers.push(server),
                             Err(error) => { tracing::error!(%error, "Could not issue TURN credentials"); break; }
                         }
@@ -400,7 +379,7 @@ mod tests {
             origin: None,
             trusted_proxies,
             stun_url: String::new(),
-            relay: None,
+            turn: None,
             connections: Arc::new(tokio::sync::Semaphore::new(10)),
             admission: Mutex::default(),
         });
@@ -721,8 +700,30 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn websocket_pairs_relays_and_cleans_up() {
-        let state = test_state(vec![]);
+    async fn websocket_pairs_relays_and_cleans_up_without_turn() {
+        check_pairing(None).await;
+    }
+
+    #[tokio::test]
+    async fn external_turn_credentials_are_only_sent_after_pairing() {
+        let turn = ice::TurnOptions {
+            urls: vec![
+                "turn:relay.example.com:3478?transport=udp".into(),
+                "turns:relay.example.com:443?transport=tcp".into(),
+            ],
+            secret: Some("integration-shared-secret".into()),
+        }
+        .build()
+        .unwrap();
+        check_pairing(turn).await;
+    }
+
+    async fn check_pairing(turn: Option<ice::TurnConfig>) {
+        let expected_urls = turn
+            .as_ref()
+            .map(|config| config.ice_server().unwrap()["urls"].clone());
+        let mut state = test_state(vec![]);
+        Arc::get_mut(&mut state).unwrap().turn = turn;
         state.admission.lock().unwrap().upgrades = IpLimiter::new(
             Quota { rate: 1, burst: 3 },
             Quota {
@@ -771,7 +772,12 @@ mod tests {
             }
         }
         let welcome = next(&mut a).await;
-        assert_eq!(next(&mut b).await["type"], "welcome");
+        let other_welcome = next(&mut b).await;
+        for message in [&welcome, &other_welcome] {
+            assert_eq!(message["type"], "welcome");
+            assert!(message.get("ice_servers").is_none());
+            assert!(!message.to_string().contains("integration-shared-secret"));
+        }
         b.send(WsMessage::Text(
             serde_json::json!({"type": "join", "code": welcome["code"]})
                 .to_string()
@@ -779,8 +785,26 @@ mod tests {
         ))
         .await
         .unwrap();
-        assert_eq!(next(&mut a).await["initiator"], false);
-        assert_eq!(next(&mut b).await["initiator"], true);
+        let paired_a = next(&mut a).await;
+        let paired_b = next(&mut b).await;
+        assert_eq!(paired_a["initiator"], false);
+        assert_eq!(paired_b["initiator"], true);
+        for message in [&paired_a, &paired_b] {
+            let servers = message["ice_servers"].as_array().unwrap();
+            if let Some(urls) = &expected_urls {
+                assert_eq!(servers.len(), 1);
+                assert_eq!(&servers[0]["urls"], urls);
+                assert_eq!(servers[0]["credentialType"], "password");
+                assert!(!servers[0]["credential"].as_str().unwrap().is_empty());
+                assert_ne!(
+                    paired_a["ice_servers"][0]["username"],
+                    paired_b["ice_servers"][0]["username"]
+                );
+            } else {
+                assert!(servers.is_empty());
+            }
+            assert!(!message.to_string().contains("integration-shared-secret"));
+        }
         a.send(WsMessage::Text(
             r#"{"type":"signal","signal":{"kind":"description","type":"offer","sdp":"test"}}"#
                 .into(),

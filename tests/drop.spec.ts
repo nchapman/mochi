@@ -2,19 +2,30 @@ import { expect, type Browser, type Page } from "@playwright/test";
 import { test, newDeviceContext } from "./fixtures";
 import { readFile } from "node:fs/promises";
 
-async function devices(browser: Browser, relay = false) {
+async function devices(browser: Browser, relay: false | "udp" | "tcp" = false) {
   const a = await newDeviceContext(browser);
   const b = await newDeviceContext(browser);
   if (relay) {
     for (const context of [a, b])
-      await context.addInitScript(() => {
+      await context.addInitScript((transport) => {
         const Original = window.RTCPeerConnection;
         window.RTCPeerConnection = class extends Original {
           constructor(config?: RTCConfiguration) {
-            super({ ...config, iceTransportPolicy: "relay" });
+            super({
+              ...config,
+              iceTransportPolicy: "relay",
+              iceServers: config?.iceServers
+                ?.map((server) => ({
+                  ...server,
+                  urls: [server.urls]
+                    .flat()
+                    .filter((url) => url.endsWith(`?transport=${transport}`)),
+                }))
+                .filter((server) => server.urls.length > 0),
+            });
           }
         };
-      });
+      }, relay);
   }
   const sender = await a.newPage();
   const receiver = await b.newPage();
@@ -102,8 +113,8 @@ async function sendAndDownload(
   ).toBeVisible();
 }
 
-for (const relay of [false, true]) {
-  test(`transfers exact bytes over ${relay ? "forced TURN" : "direct WebRTC"}`, async ({
+for (const relay of [false, "udp", "tcp"] as const) {
+  test(`transfers exact bytes over ${relay ? `external TURN (${relay})` : "direct WebRTC"}`, async ({
     browser,
   }) => {
     const p = await devices(browser, relay);
