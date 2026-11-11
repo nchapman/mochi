@@ -112,7 +112,7 @@ h1 {
 }
 .drop-workspace {
   display: grid;
-  grid-template-columns: 1fr 1.24fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
   align-items: stretch;
 }
@@ -1117,7 +1117,6 @@ label {
   }
   .drop-workspace {
     gap: 14px;
-    grid-template-columns: 1fr 1.1fr;
   }
   .device-card,
   .send-card {

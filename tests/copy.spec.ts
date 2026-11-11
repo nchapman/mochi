@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { test } from "./fixtures";
 
-for (const width of [1280, 390]) {
+for (const width of [1280, 800, 390]) {
   test(`keeps essential guidance visible and extra help optional at ${width}px`, async ({
     page,
   }) => {
@@ -49,6 +49,16 @@ for (const width of [1280, 390]) {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
+    const deviceCard = (await page.locator(".device-card").boundingBox())!;
+    const sendCard = (await page.locator(".send-card").boundingBox())!;
+    expect(Math.abs(deviceCard.width - sendCard.width)).toBeLessThan(1);
+    if (width > 650) {
+      expect(Math.abs(deviceCard.y - sendCard.y)).toBeLessThan(1);
+      expect(sendCard.x).toBeGreaterThan(deviceCard.x + deviceCard.width);
+    } else {
+      expect(Math.abs(deviceCard.x - sendCard.x)).toBeLessThan(1);
+      expect(sendCard.y).toBeGreaterThan(deviceCard.y + deviceCard.height);
+    }
     await page.screenshot({
       path: `test-results/copy-${width}-${test.info().project.name}.png`,
       fullPage: true,
