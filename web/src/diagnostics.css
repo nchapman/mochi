@@ -1,22 +1,16 @@
-.site-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 20px;
-  flex-wrap: wrap;
-  padding-top: 12px;
-}
 .nerd-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  grid-area: 1 / 1;
+  justify-self: start;
+  align-self: start;
+  z-index: 1;
   min-height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--green);
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 400;
 }
 .nerd-dialog {
   --nerd-surface: #fffefa;
@@ -213,18 +207,6 @@
   max-width: 36ch;
   margin: 0 auto;
   color: var(--nerd-secondary);
-}
-.nerd-about {
-  border-top: 1px solid var(--line);
-}
-.nerd-about .about-content {
-  gap: 20px;
-}
-.nerd-about .about-mochi > summary {
-  padding: 0;
-}
-.nerd-about .about-toggle {
-  font-size: 12px;
 }
 .nerd-actions {
   flex-shrink: 0;

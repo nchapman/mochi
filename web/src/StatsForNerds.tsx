@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Activity, Copy, X } from "lucide-react";
 import type { DiagnosticCandidate, DiagnosticsSnapshot } from "./diagnostics";
 import { formatBytes } from "./protocol";
@@ -47,10 +40,8 @@ function candidateLabel(candidate?: DiagnosticCandidate) {
 
 export function StatsForNerds({
   snapshot,
-  children,
 }: {
   snapshot?: DiagnosticsSnapshot;
-  children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
@@ -113,7 +104,7 @@ export function StatsForNerds({
   return (
     <>
       <button
-        className="nerd-trigger"
+        className="nerd-trigger footer-note"
         ref={trigger}
         onClick={() => {
           setCopyState("idle");
@@ -121,7 +112,6 @@ export function StatsForNerds({
           setOpen(true);
         }}
       >
-        <Activity size={14} aria-hidden="true" />
         Stats for nerds
       </button>
       <dialog
@@ -351,7 +341,6 @@ export function StatsForNerds({
             <summary>Full diagnostic report</summary>
             <pre className="nerd-report">{report}</pre>
           </details>
-          <div className="nerd-about">{children}</div>
         </div>
         <div className="nerd-actions">
           <p>Only in this browser. Nothing is uploaded.</p>

@@ -533,54 +533,52 @@ export default function App() {
         </section>
       </main>
       <footer className="site-footer" aria-label="Mochi">
-        <span className="footer-note">File sharing that just works.</span>
-        <StatsForNerds snapshot={drop.diagnostics}>
-          <details className="about-mochi">
-            <summary>
-              <span className="about-toggle">
-                About Mochi <ChevronDown size={14} aria-hidden="true" />
-              </span>
-            </summary>
-            <div className="about-content">
-              <section>
-                <h2>Your devices, together</h2>
-                <p>
-                  iPhone to Windows, Android to Mac, or computer to computer.
-                  Open Mochi in both browsers and pair with a code or QR. No app
-                  to install, no account to create.
-                </p>
-              </section>
-              <section>
-                <h2>Your files stay yours</h2>
-                <p>
-                  Transfers are encrypted, including through a relay. Files are
-                  never stored on our server. Keep both pages open until your
-                  files are saved.
-                </p>
-              </section>
-              <section>
-                <h2>Near or far</h2>
-                <p>
-                  Both devices need internet, but not the same Wi-Fi. Mochi
-                  connects them directly when possible, or uses a relay. Some
-                  restricted networks may block the connection.
-                </p>
-              </section>
-              <section>
-                <h2>A little room to share</h2>
-                <p>
-                  Up to 20 files per drop: 250 MB on a confirmed direct
-                  connection, or 100 MB when relayed or still being checked.
-                  Smaller batches are gentler on your phone’s memory.
-                </p>
-              </section>
-            </div>
-            <p className="about-aside">
-              A browser-based alternative to AirDrop or LocalSend—not a
-              connection to either service.
-            </p>
-          </details>
-        </StatsForNerds>
+        <StatsForNerds snapshot={drop.diagnostics} />
+        <details className="about-mochi">
+          <summary>
+            <span className="about-toggle">
+              About Mochi <ChevronDown size={14} aria-hidden="true" />
+            </span>
+          </summary>
+          <div className="about-content">
+            <section>
+              <h2>Your devices, together</h2>
+              <p>
+                iPhone to Windows, Android to Mac, or computer to computer. Open
+                Mochi in both browsers and pair with a code or QR. No app to
+                install, no account to create.
+              </p>
+            </section>
+            <section>
+              <h2>Your files stay yours</h2>
+              <p>
+                Transfers are encrypted, including through a relay. Files are
+                never stored on our server. Keep both pages open until your
+                files are saved.
+              </p>
+            </section>
+            <section>
+              <h2>Near or far</h2>
+              <p>
+                Both devices need internet, but not the same Wi-Fi. Mochi
+                connects them directly when possible, or uses a relay. Some
+                restricted networks may block the connection.
+              </p>
+            </section>
+            <section>
+              <h2>A little room to share</h2>
+              <p>
+                Up to 20 files per drop: 250 MB on a confirmed direct
+                connection, or 100 MB when relayed or still being checked.
+                Smaller batches are gentler on your phone’s memory.
+              </p>
+            </section>
+          </div>
+          <p className="about-aside">
+            A browser-based alternative to AirDrop or LocalSend—not a connection
+            to either service.
+          </p>
+        </details>
       </footer>
     </div>
   );

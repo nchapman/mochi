@@ -726,18 +726,26 @@ label {
   padding: 28px 0 32px;
 }
 .site-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   border-top: 1px solid var(--line);
-  padding-bottom: 24px;
+  padding: 12px 0 24px;
   font-size: 12px;
   line-height: 1.8;
 }
+.about-mochi {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
 .about-mochi > summary {
+  width: max-content;
+  margin-left: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0 24px;
-  padding: 12px 0;
+  padding: 0;
   list-style: none;
   cursor: pointer;
 }
