@@ -46,9 +46,9 @@ for (const width of [1280, 800, 390, 320]) {
     await expect(encrypted).toHaveText("Encrypted");
     await expect(encrypted).toBeVisible();
     await expect(encrypted.locator("svg")).toHaveCount(1);
-    const privacy = page.getByText("never stored on our server.", {
-      exact: false,
-    });
+    const privacy = page
+      .getByRole("region", { name: "How it works", exact: true })
+      .getByText("never stored on our server.", { exact: false });
     await expect(privacy).toHaveCount(1);
     await expect(privacy).toBeVisible();
     await expect(

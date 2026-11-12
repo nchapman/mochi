@@ -3,6 +3,7 @@ import {
   ArrowDownToLine,
   ArrowRight,
   Check,
+  ChevronDown,
   Copy,
   Link2,
   LoaderCircle,
@@ -491,48 +492,57 @@ export default function App() {
             </li>
           </ol>
         </section>
-        <section
-          className="sharing-guide"
-          aria-labelledby="sharing-guide-title"
-        >
-          <h2 id="sharing-guide-title">A little file drop. No extra app.</h2>
-          <p>
-            Free browser-based file sharing for your phone, tablet, and
-            computer. Send photos from iPhone to a Windows PC, move documents
-            from Android to Mac, or share files between computers. No app to
-            install, no account to create.
-          </p>
-          <details>
-            <summary>Is Mochi an AirDrop or LocalSend alternative?</summary>
-            <p>
-              Yes—when you want to send files in your browser without installing
-              an app. Mochi is a separate service: open this page on both
-              devices and pair with a code or QR. It doesn't connect to AirDrop
-              or LocalSend.
-            </p>
-          </details>
-          <details>
-            <summary>Do both devices need the same Wi-Fi?</summary>
-            <p>
-              No. Both devices need internet access to open Mochi and pair, but
-              they can be on different networks. Files use an encrypted direct
-              connection when possible, or an encrypted relay when needed. Keep
-              both pages open until the files are saved. Some restricted
-              networks may block the connection.
-            </p>
-          </details>
-          <details>
-            <summary>How large can a transfer be?</summary>
-            <p>
-              Send up to 20 files per drop: 250 MB on a confirmed direct
-              connection, or 100 MB when relayed or while the connection type is
-              still being checked. Files aren't stored on our server. Larger
-              drops use more browser memory, so smaller batches are best on
-              phones.
-            </p>
-          </details>
-        </section>
       </main>
+      <footer className="site-footer" aria-label="About Mochi">
+        <details className="about-mochi">
+          <summary>
+            <span className="footer-note">
+              Free file sharing between devices. <span>No app required.</span>
+            </span>
+            <span className="about-toggle">
+              About Mochi <ChevronDown size={14} aria-hidden="true" />
+            </span>
+          </summary>
+          <div className="about-content">
+            <section>
+              <h2>Your devices, together</h2>
+              <p>
+                iPhone to Windows, Android to Mac, or computer to computer. Open
+                Mochi in both browsers and pair with a code or QR. No app to
+                install, no account to create.
+              </p>
+            </section>
+            <section>
+              <h2>Your files stay yours</h2>
+              <p>
+                Transfers are encrypted, including through a relay. Files are
+                never stored on our server. Keep both pages open until your
+                files are saved.
+              </p>
+            </section>
+            <section>
+              <h2>Near or far</h2>
+              <p>
+                Both devices need internet, but not the same Wi-Fi. Mochi
+                connects them directly when possible, or uses a relay. Some
+                restricted networks may block the connection.
+              </p>
+            </section>
+            <section>
+              <h2>A little room to share</h2>
+              <p>
+                Up to 20 files per drop: 250 MB on a confirmed direct
+                connection, or 100 MB when relayed or still being checked.
+                Smaller batches are gentler on your phone’s memory.
+              </p>
+            </section>
+          </div>
+          <p className="about-aside">
+            A browser-based alternative to AirDrop or LocalSend—not a connection
+            to either service.
+          </p>
+        </details>
+      </footer>
     </div>
   );
 }

@@ -109,53 +109,85 @@ test("serves a correctly sized branded image for large link previews", async ({
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`answers practical file-sharing questions without crowding the app in ${theme} mode`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme: theme });
-    await page.setViewportSize({ width: 320, height: 844 });
-    await page.goto("/");
-    const guide = page.getByRole("region", {
-      name: "A little file drop. No extra app.",
-    });
-    await expect(guide).toContainText("iPhone to a Windows PC");
-    await expect(guide).toContainText("Android to Mac");
-    await expect(guide.locator("details")).toHaveCount(3);
-    await expect(guide.locator("details[open]")).toHaveCount(0);
-    const guideBox = (await guide.boundingBox())!;
-    const helpBox = (await page
-      .getByRole("region", { name: "How it works" })
-      .boundingBox())!;
-    expect(guideBox.y).toBeGreaterThanOrEqual(helpBox.y + helpBox.height);
-    const comparison = guide
-      .locator("summary")
-      .filter({ hasText: "AirDrop or LocalSend" });
-    await comparison.focus();
-    await page.keyboard.press("Enter");
-    await expect(
-      guide.getByText("It doesn't connect to AirDrop or LocalSend.", {
+  for (const width of [320, 800, 1280]) {
+    test(`keeps About Mochi quiet and accessible at ${width}px in ${theme} mode`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      const footer = page.getByRole("contentinfo", { name: "About Mochi" });
+      const disclosure = footer.locator("summary");
+      const heading = footer.getByRole("heading", {
+        name: "Your devices, together",
+      });
+      await expect(
+        footer.getByText("Free file sharing between devices. No app required."),
+      ).toBeVisible();
+      await expect(heading).not.toBeVisible();
+      await expect(footer.locator("details")).toHaveCount(1);
+      await expect(footer.locator("details[open]")).toHaveCount(0);
+      const footerBox = (await footer.boundingBox())!;
+      const helpBox = (await page
+        .getByRole("region", { name: "How it works" })
+        .boundingBox())!;
+      expect(footerBox.y).toBeGreaterThanOrEqual(helpBox.y + helpBox.height);
+      expect(footerBox.height).toBeLessThanOrEqual(140);
+      const workspace = page.locator(".drop-workspace");
+      const workspaceBefore = await workspace.boundingBox();
+      await page.screenshot({
+        path: `test-results/about-${theme}-${width}-closed-${test.info().project.name}.png`,
+        fullPage: true,
+      });
+      await disclosure.focus();
+      await page.keyboard.press("Enter");
+      await expect(heading).toBeVisible();
+      await expect(
+        footer.getByText("iPhone to Windows", { exact: false }),
+      ).toBeVisible();
+      await expect(
+        footer.getByText("Android to Mac", { exact: false }),
+      ).toBeVisible();
+      await expect(
+        footer.getByText("Transfers are encrypted", { exact: false }),
+      ).toBeVisible();
+      await expect(
+        footer.getByText("Both devices need internet", { exact: false }),
+      ).toBeVisible();
+      await expect(footer.getByText("250 MB", { exact: false })).toBeVisible();
+      await expect(footer.getByText("100 MB", { exact: false })).toBeVisible();
+      const comparison = footer.getByText("AirDrop or LocalSend", {
         exact: false,
-      }),
-    ).toBeVisible();
-    await guide
-      .getByText("Do both devices need the same Wi-Fi?", { exact: true })
-      .click();
-    await expect(
-      guide.getByText("Both devices need internet access", { exact: false }),
-    ).toBeVisible();
-    await guide
-      .getByText("How large can a transfer be?", { exact: true })
-      .click();
-    await expect(guide.getByText("250 MB", { exact: false })).toBeVisible();
-    await expect(guide.getByText("100 MB", { exact: false })).toBeVisible();
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
-    await page.screenshot({
-      path: `test-results/seo-${theme}-${test.info().project.name}.png`,
-      fullPage: true,
+      });
+      await expect(comparison).toBeVisible();
+      await expect(comparison).toContainText(
+        "not a connection to either service",
+      );
+      const sections = footer.locator("section");
+      const first = (await sections.nth(0).boundingBox())!;
+      const second = (await sections.nth(1).boundingBox())!;
+      if (width > 650) {
+        expect(second.y).toBe(first.y);
+        expect(second.x).toBeGreaterThan(first.x);
+      } else {
+        expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+      }
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page.screenshot({
+        path: `test-results/about-${theme}-${width}-open-${test.info().project.name}.png`,
+        fullPage: true,
+      });
+      await page.keyboard.press("Space");
+      await expect(heading).not.toBeVisible();
+      await expect(disclosure).toBeFocused();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      expect(await workspace.boundingBox()).toEqual(workspaceBefore);
+      await disclosure.click();
+      await expect(heading).toBeVisible();
     });
-  });
+  }
 }

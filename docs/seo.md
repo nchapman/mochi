@@ -11,7 +11,7 @@ This is a qualitative search-intent review (November 2026), **not** a search-vol
 | Primary         | share/send files between devices; browser-based file sharing | Title, existing compact header, explanatory text |
 | Differentiator  | no app; no installation; no account / no signup              | Title, description, header, instructions         |
 | Device-specific | iPhone to Windows PC; Android to Mac; phone to computer      | Useful examples below the workspace              |
-| Alternatives    | AirDrop alternative; LocalSend alternative                   | Description and one comparison question          |
+| Alternatives    | AirDrop alternative; LocalSend alternative                   | Description and a secondary About note           |
 | Supporting      | encrypted file transfer; QR code file sharing                | Instructions and factual answers                 |
 
 Do not target “unlimited file transfer,” “offline file sharing,” “serverless,” or “never passes through a server.” Mochi has drop limits, needs online signaling, and may forward encrypted packets through TURN. Never promise a search ranking or claim measured keyword demand without data.
@@ -21,7 +21,7 @@ Do not target “unlimited file transfer,” “offline file sharing,” “serv
 - Title: **Mochi — Share files between devices, no app needed**.
 - Description: **Share files between iPhone, Android, Windows and Mac. A browser-based AirDrop alternative: no app, no account, encrypted transfers, no server storage.**
 - The existing compact header is the page's visible H1; it does not introduce a new hero or push the tool down.
-- Three native disclosure sections answer real questions about alternatives, networks, and transfer limits. Their contents are the same for people and crawlers, with normal keyboard access. No hidden keyword text or mass-generated comparison pages.
+- A quiet footer ends the page with one native “About Mochi” disclosure, closed by default. Opening it reveals short device, privacy, network, and limit notes in two columns on desktop and one on mobile; the competitor comparison is a secondary note. Contents are the same for people and crawlers, with normal keyboard access. No hidden keyword text or mass-generated comparison pages.
 - The branded link-preview image is `web/public/social-card.jpg` (1200 × 630 JPEG): the Mochi wordmark, “Send files between devices. No app required.”, and two mochi mascots. Open Graph and Twitter large-image metadata point to the same public asset, with dimensions and descriptive alt text. Sharing platforms may cache old previews after an update.
 - Title, description, canonical URL, Open Graph, and Twitter metadata are in the initial HTML. The interactive page and explanatory text render in React; this change does not add server rendering.
 - `/robots.txt` and a single-homepage `/sitemap.xml` provide discovery. Neither is a ranking guarantee. The sitemap contains no pairing invitations, query parameters, or fabricated modification dates.

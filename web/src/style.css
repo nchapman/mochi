@@ -725,31 +725,72 @@ label {
   margin-top: 28px;
   padding: 28px 0 32px;
 }
-.sharing-guide {
+.site-footer {
   border-top: 1px solid var(--line);
-  padding: 26px 0 40px;
-}
-.sharing-guide h2 {
-  font-size: 18px;
-  font-weight: 600;
-  margin: 0 0 10px;
-}
-.sharing-guide p {
-  max-width: 76ch;
+  padding-bottom: 24px;
   font-size: 12px;
   line-height: 1.8;
-  color: #6f7864;
-  margin: 0 0 20px;
 }
-.sharing-guide details {
-  border-top: 1px solid var(--line);
-}
-.sharing-guide summary {
-  padding: 14px 0;
-  font-size: 12px;
-  font-weight: 550;
-  line-height: 1.6;
+.about-mochi > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  padding: 12px 0;
+  list-style: none;
   cursor: pointer;
+}
+.about-mochi > summary::-webkit-details-marker {
+  display: none;
+}
+.about-mochi > summary:focus-visible {
+  outline: none;
+}
+.about-mochi > summary:focus-visible .about-toggle {
+  outline: 2px solid var(--green);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+.footer-note span {
+  white-space: nowrap;
+}
+.footer-note,
+.about-content p,
+.about-aside {
+  color: #6f7864;
+}
+.about-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--green);
+  font-weight: 550;
+  white-space: nowrap;
+}
+.about-mochi[open] .about-toggle svg {
+  transform: rotate(180deg);
+}
+.about-content {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 64px;
+  padding: 12px 0 24px;
+}
+.about-content h2 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.about-content p {
+  max-width: 58ch;
+  margin: 0;
+}
+.about-aside {
+  margin: 0;
+  padding-bottom: 8px;
+  font-size: 11px;
 }
 .how-steps {
   display: grid;
@@ -1139,6 +1180,10 @@ label {
   }
 }
 @media (max-width: 650px) {
+  .about-content {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
   .header-description span {
     display: block;
     white-space: nowrap;
