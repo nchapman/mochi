@@ -13,13 +13,13 @@ for (const width of [1280, 800, 390, 320]) {
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     const header = page.getByRole("banner");
     const description = header.getByText(
-      "Send files between devices. No app. No account.",
+      "Instantly send files between devices. No app required.",
       { exact: true },
     );
     await expect(description).toBeVisible();
     for (const sentence of [
-      "Send files between devices.",
-      "No app. No account.",
+      "Instantly send files between devices.",
+      "No app required.",
     ]) {
       await expect(description.getByText(sentence, { exact: true })).toHaveCSS(
         "display",

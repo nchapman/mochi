@@ -122,7 +122,7 @@ for (const theme of ["light", "dark"] as const) {
         name: "Your devices, together",
       });
       await expect(
-        footer.getByText("Free file sharing between devices. No app required."),
+        footer.getByText("File sharing that just works."),
       ).toBeVisible();
       await expect(heading).not.toBeVisible();
       await expect(footer.locator("details")).toHaveCount(1);

@@ -193,8 +193,8 @@ export default function App() {
           </span>
         </a>
         <h1 className="header-description">
-          <span>Send files between devices.</span>{" "}
-          <span>No app. No account.</span>
+          <span>Instantly send files between devices.</span>{" "}
+          <span>No app required.</span>
         </h1>
       </header>
       <main>
@@ -496,9 +496,7 @@ export default function App() {
       <footer className="site-footer" aria-label="About Mochi">
         <details className="about-mochi">
           <summary>
-            <span className="footer-note">
-              Free file sharing between devices. <span>No app required.</span>
-            </span>
+            <span className="footer-note">File sharing that just works.</span>
             <span className="about-toggle">
               About Mochi <ChevronDown size={14} aria-hidden="true" />
             </span>

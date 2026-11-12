@@ -752,9 +752,6 @@ label {
   outline-offset: 4px;
   border-radius: 3px;
 }
-.footer-note span {
-  white-space: nowrap;
-}
 .footer-note,
 .about-content p,
 .about-aside {
@@ -1186,7 +1183,7 @@ label {
   }
   .header-description span {
     display: block;
-    white-space: nowrap;
+    text-wrap: balance;
   }
   .drop-workspace {
     grid-template-columns: 1fr;
