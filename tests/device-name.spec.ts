@@ -98,8 +98,11 @@ test("restores names before QR pairing and keeps live shuffles in sync without d
     await receiver.goto(`/#join=${code}`);
     for (const page of [sender, receiver])
       await expect(
-        page.getByRole("heading", { name: "Connected", exact: true }),
-      ).toBeVisible();
+        page.getByRole("button", { name: "Choose files", exact: true }),
+      ).toBeEnabled();
+    await sender
+      .getByRole("button", { name: "Connected to Twinkly Axolotl" })
+      .click();
     await expect(ownName(sender)).toHaveText("Blissful Chinchilla");
     await expect(otherName(sender)).toHaveText("Twinkly Axolotl");
     await expect(otherName(receiver)).toHaveText("Blissful Chinchilla");

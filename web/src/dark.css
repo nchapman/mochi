@@ -43,6 +43,9 @@
   .live-dot {
     background: var(--green);
   }
+  .connection-summary-copy strong {
+    color: var(--dark-text);
+  }
   .header-description,
   .identity-text > span,
   .identity-text p,

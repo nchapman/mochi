@@ -93,7 +93,7 @@ test("invalid QR links show an error without disabling manual pairing", async ({
   expect(new URL(page.url()).hash).toBe("");
 });
 
-test("both devices stay prominent while connecting and at narrow widths", async ({
+test("connecting stays full and connected mobile details are optional", async ({
   browser,
 }) => {
   const a = await newDeviceContext(browser);
@@ -125,6 +125,7 @@ test("both devices stay prominent while connecting and at narrow widths", async 
       "-",
       "",
     );
+    await guest.setViewportSize({ width: 320, height: 844 });
     await guest.goto(`/#join=${code}`);
     const connection = guest.getByRole("region", { name: "Device connection" });
     await expect(
@@ -147,15 +148,24 @@ test("both devices stay prominent while connecting and at narrow widths", async 
       (window as Window & { resumeOffer?: () => void }).resumeOffer!(),
     );
     await expect(
-      connection.getByRole("heading", { name: "Connected", exact: true }),
-    ).toBeVisible();
+      guest.getByRole("button", { name: "Choose files", exact: true }),
+    ).toBeEnabled();
     for (const width of [320, 390, 700]) {
       await guest.setViewportSize({ width, height: 844 });
-      await expect(
-        connection
-          .getByRole("group", { name: "Other device", exact: true })
-          .getByRole("heading"),
-      ).toBeVisible();
+      const details = connection.getByRole("button", { name: /Connected to/ });
+      const peer = connection
+        .getByRole("group", { name: "Other device", exact: true })
+        .getByRole("heading");
+      if (width <= 650) {
+        await expect(details).toHaveAttribute("aria-expanded", "false");
+        await expect(peer).not.toBeVisible();
+        await details.click();
+        await expect(peer).toBeVisible();
+        await details.click();
+      } else {
+        await expect(details).not.toBeVisible();
+        await expect(peer).toBeVisible();
+      }
       expect(
         await guest.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

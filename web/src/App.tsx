@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -55,9 +55,11 @@ function DeviceConnection({
   reset: () => void;
   shuffleName: () => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
   return (
     <section
-      className={`device-connection ${connecting ? "is-connecting" : "is-connected"}`}
+      className={`device-connection ${connecting ? "is-connecting" : "is-connected"} ${expanded ? "details-expanded" : ""}`}
       aria-label="Device connection"
     >
       <div className="connection-status" role="status">
@@ -70,55 +72,76 @@ function DeviceConnection({
           {connecting ? "Connecting…" : "Connected"}
         </h2>
       </div>
-      <div className="connection-pair">
-        <div
-          className="connection-device"
-          role="group"
-          aria-label="This device"
+      {!connecting && (
+        <button
+          className="connection-summary"
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          onClick={() => setExpanded((value) => !value)}
         >
-          <Mochi name={name} />
-          <span>This device</span>
-          <div className="device-name">
-            <h3>{name}</h3>
-            <NameShuffle onClick={shuffleName} disabled={connecting} />
+          <Check size={18} aria-hidden="true" />
+          <span className="connection-summary-copy">
+            <span>Connected to</span>
+            <strong>{peer}</strong>
+          </span>
+          <ChevronDown
+            className="connection-chevron"
+            size={16}
+            aria-hidden="true"
+          />
+        </button>
+      )}
+      <div className="connection-info" id={detailsId}>
+        <div className="connection-pair">
+          <div
+            className="connection-device"
+            role="group"
+            aria-label="This device"
+          >
+            <Mochi name={name} />
+            <span>This device</span>
+            <div className="device-name">
+              <h3>{name}</h3>
+              <NameShuffle onClick={shuffleName} disabled={connecting} />
+            </div>
+          </div>
+          <div className="connection-bridge" aria-hidden="true">
+            <span>
+              <Link2 size={20} />
+            </span>
+          </div>
+          <div
+            className="connection-device"
+            role="group"
+            aria-label="Other device"
+          >
+            <Mochi name={peer} />
+            <span>Other device</span>
+            <h3>{peer}</h3>
           </div>
         </div>
-        <div className="connection-bridge" aria-hidden="true">
-          <span>
-            <Link2 size={20} />
-          </span>
-        </div>
-        <div
-          className="connection-device"
-          role="group"
-          aria-label="Other device"
-        >
-          <Mochi name={peer} />
-          <span>Other device</span>
-          <h3>{peer}</h3>
-        </div>
+        <span className="connection-detail">
+          {connecting ? (
+            <>
+              <LockKeyhole size={14} aria-hidden="true" /> Setting up your
+              secure connection
+            </>
+          ) : (
+            <>
+              <ShieldCheck size={14} aria-hidden="true" />
+              {route === "relay"
+                ? "Encrypted · Relayed"
+                : route === "direct"
+                  ? "Encrypted · Direct"
+                  : "Encrypted · Checking route"}
+            </>
+          )}
+        </span>
+        <button className="text-button" onClick={reset}>
+          <RotateCcw size={14} aria-hidden="true" />
+          {connecting ? "Cancel connection" : "Start a new drop"}
+        </button>
       </div>
-      <span className="connection-detail">
-        {connecting ? (
-          <>
-            <LockKeyhole size={14} aria-hidden="true" /> Setting up your secure
-            connection
-          </>
-        ) : (
-          <>
-            <ShieldCheck size={14} aria-hidden="true" />
-            {route === "relay"
-              ? "Encrypted · Relayed"
-              : route === "direct"
-                ? "Encrypted · Direct"
-                : "Encrypted · Checking route"}
-          </>
-        )}
-      </span>
-      <button className="text-button" onClick={reset}>
-        <RotateCcw size={14} aria-hidden="true" />
-        {connecting ? "Cancel connection" : "Start a new drop"}
-      </button>
     </section>
   );
 }
@@ -149,6 +172,11 @@ export default function App() {
   const sending =
     drop.transfers.outgoing?.status === "offered" ||
     drop.transfers.outgoing?.status === "transferring";
+  const hasTransfers = !!(
+    drop.transfers.incoming ||
+    drop.transfers.outgoing ||
+    drop.transfers.completed
+  );
   const secondsLeft = Math.min(
     600,
     Math.max(0, Math.ceil(((drop.identity?.expiresAt ?? now) - now) / 1000)),
@@ -199,7 +227,7 @@ export default function App() {
       </header>
       <main>
         <section className="drop-workspace" aria-label="File sharing">
-          <div className="device-card">
+          <div className={`device-card ${paired ? "is-connected" : ""}`}>
             <div className="card-label">
               <span className="step">01</span>{" "}
               {paired || pairing ? "YOUR DEVICES" : "CONNECT DEVICES"}{" "}
@@ -339,16 +367,53 @@ export default function App() {
           </div>
 
           <div
-            className={`send-card ${paired ? "is-connected" : ""} ${drop.transfers.incoming || drop.transfers.outgoing || drop.transfers.completed ? "has-transfers" : ""}`}
+            className={`send-card ${paired ? "is-connected" : ""} ${hasTransfers ? "has-transfers" : ""}`}
           >
             <div className="card-label">
-              <span className="step">02</span> SEND FILES{" "}
+              <span className="step">02</span>{" "}
+              {hasTransfers ? "YOUR FILES" : "SEND FILES"}{" "}
               <span
                 className="status-pill"
                 title="Files are encrypted in transit"
               >
                 <ShieldCheck size={12} aria-hidden="true" /> Encrypted
               </span>
+            </div>
+            <div className="transfer-list" aria-live="polite">
+              {drop.transfers.incoming && (
+                <TransferCard
+                  key={`incoming-${drop.transfers.incoming.id}`}
+                  transfer={drop.transfers.incoming}
+                  peer={drop.peer}
+                  incoming
+                  replacesDownload={!!drop.transfers.completed}
+                  accept={drop.accept}
+                  decline={drop.decline}
+                  cancel={() => drop.cancel("incoming")}
+                />
+              )}
+              {drop.transfers.completed && (
+                <TransferCard
+                  key={`completed-${drop.transfers.completed.id}`}
+                  transfer={drop.transfers.completed}
+                  peer={drop.peer}
+                  incoming
+                  accept={drop.accept}
+                  decline={drop.decline}
+                  cancel={() => {}}
+                />
+              )}
+              {drop.transfers.outgoing && (
+                <TransferCard
+                  key={`outgoing-${drop.transfers.outgoing.id}`}
+                  transfer={drop.transfers.outgoing}
+                  peer={drop.peer}
+                  incoming={false}
+                  accept={drop.accept}
+                  decline={drop.decline}
+                  cancel={() => drop.cancel("outgoing")}
+                />
+              )}
             </div>
             <div
               className={`drop-zone ${dragging ? "dragging" : ""} ${paired && !sending ? "available" : ""}`}
@@ -413,39 +478,6 @@ export default function App() {
                 Up to 20 files <span>·</span>{" "}
                 {dropLimit(drop.route) / 1024 / 1024} MB total
               </span>
-            </div>
-            <div className="transfer-list" aria-live="polite">
-              {drop.transfers.completed && (
-                <TransferCard
-                  transfer={drop.transfers.completed}
-                  peer={drop.peer}
-                  incoming
-                  accept={drop.accept}
-                  decline={drop.decline}
-                  cancel={() => {}}
-                />
-              )}
-              {drop.transfers.incoming && (
-                <TransferCard
-                  transfer={drop.transfers.incoming}
-                  peer={drop.peer}
-                  incoming
-                  replacesDownload={!!drop.transfers.completed}
-                  accept={drop.accept}
-                  decline={drop.decline}
-                  cancel={() => drop.cancel("incoming")}
-                />
-              )}
-              {drop.transfers.outgoing && (
-                <TransferCard
-                  transfer={drop.transfers.outgoing}
-                  peer={drop.peer}
-                  incoming={false}
-                  accept={drop.accept}
-                  decline={drop.decline}
-                  cancel={() => drop.cancel("outgoing")}
-                />
-              )}
             </div>
           </div>
         </section>
