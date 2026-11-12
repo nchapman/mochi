@@ -68,6 +68,12 @@ Once connected, both names and avatars appear together with a **Connected** stat
 
 `--origin` is the exact browser origin, with no trailing slash. Without it, the server requires the WebSocket Origin authority to match Host. `--trusted-proxy` opts exact TCP-peer IPs into `X-Forwarded-For` processing (repeat the flag or comma-separate IPs). Configure your proxy to set/append the real client address. Mochi walks the chain right-to-left and stops at the first untrusted hop; missing/malformed forwarding headers from a trusted proxy are rejected. Never trust a public/shared IP indiscriminately. Without this setting, forwarding headers are ignored and users behind a proxy share its admission/connection/guess limits. Supply forwarding headers for ordinary HTTP requests as well as WebSocket upgrades. `/healthz` is the exception: it uses the TCP peer address and needs no forwarding header for local readiness probes. Keep edge rate limiting for a larger deployment.
 
+## Stats for nerds
+
+Open **Stats for nerds** in the footer to inspect this browser's WebRTC connection: the selected route, latency, transport traffic/rates, ICE candidates and pair states, and a short connection timeline. Full addresses and ports are shown when the browser exposes them. **Copy diagnostics** copies the same structured report; a manual copy field is available if clipboard access fails.
+
+Diagnostics stay in tab memory—no telemetry, uploads, or persistent storage. They start at pairing, update every two seconds, and remain available after disconnect/reset until another pairing or page reload. Histories are bounded (128 candidates, 256 pairs, 100 events). Reports exclude raw SDP and authentication credentials, not network addresses. Browser support varies; missing stats are not proof that a route failed. Compare reports from both devices when investigating an unexpected relay. Traffic counters describe the selected ICE pair, not file progress, and rates reset when that pair changes.
+
 ## Optional external TURN
 
 Direct WebRTC does not work across every NAT/firewall. Mochi can advertise an external TURN service, such as [coturn](https://github.com/coturn/coturn), and issue temporary credentials after pairing. **Mochi does not run a STUN/TURN listener, allocate relay ports, or forward file traffic.** Without TURN configuration, it offers direct connections only, with the configured STUN service for discovery.

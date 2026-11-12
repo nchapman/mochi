@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { FileTransfer, type Transfers } from "./transfer";
 import { normalizeCode, type ConnectionRoute } from "./protocol";
 import { readConnectionRoute } from "./connection-route";
+import { ConnectionDiagnostics, type DiagnosticsSnapshot } from "./diagnostics";
 import { parsePairingInvite, type PairingInvite } from "./pairing-link";
 import {
   readDeviceName,
@@ -42,6 +43,8 @@ export function useDrop() {
   };
   const [joining, setJoining] = useState(false);
   const [transfers, setTransfers] = useState<Transfers>({});
+  // Keep the last connection available for inspection until another pairing starts.
+  const [diagnostics, setDiagnostics] = useState<DiagnosticsSnapshot>();
   const engine = useRef<FileTransfer | null>(null);
   const connection = useRef<RTCPeerConnection | null>(null);
   const routeSample = useRef(0);
@@ -75,6 +78,7 @@ export function useDrop() {
     let alive = true;
     let pc: RTCPeerConnection | undefined;
     let channel: RTCDataChannel | undefined;
+    let observer: ConnectionDiagnostics | undefined;
     let connected = false;
     let terminal = false;
     let disconnectTimer: ReturnType<typeof setTimeout> | undefined;
@@ -120,6 +124,9 @@ export function useDrop() {
       clearTimeout(joinTimer);
       clearTimeout(routeTimer);
       connected = false;
+      observer?.stop(
+        next === "expired" ? "Pairing code expired" : "Connection ended",
+      );
       engine.current?.disconnect();
       channel?.close();
       pc?.close();
@@ -151,6 +158,7 @@ export function useDrop() {
         return;
       }
       channel = next;
+      observer?.bindChannel(next);
       engine.current = new FileTransfer(
         next,
         (value) => {
@@ -216,6 +224,12 @@ export function useDrop() {
               setStatus("connecting");
               setError("");
               pc = new RTCPeerConnection({ iceServers: message.ice_servers });
+              observer = new ConnectionDiagnostics(pc, setDiagnostics);
+              observer.note(
+                message.initiator
+                  ? "Pairing complete · initiating"
+                  : "Pairing complete · responding",
+              );
               pc.onicecandidate = ({ candidate }) => {
                 if (!candidate || terminal || !alive) return;
                 try {
@@ -302,6 +316,7 @@ export function useDrop() {
                   sdpMid: signal.sdpMid,
                   sdpMLineIndex: signal.sdpMLineIndex,
                 };
+                observer?.addRemoteCandidate(candidate);
                 if (pc.remoteDescription) await pc.addIceCandidate(candidate);
                 else {
                   if (pendingCandidates.length >= 100)
@@ -361,6 +376,7 @@ export function useDrop() {
       clearTimeout(disconnectTimer);
       clearTimeout(joinTimer);
       clearTimeout(routeTimer);
+      observer?.stop("Started a new drop or left the page");
       engine.current?.dispose();
       engine.current = null;
       connection.current = null;
@@ -401,6 +417,7 @@ export function useDrop() {
     action(() => fn(current, next));
   };
   return {
+    diagnostics,
     identity,
     name,
     nameRemembered,

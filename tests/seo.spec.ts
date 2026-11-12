@@ -110,23 +110,25 @@ test("serves a correctly sized branded image for large link previews", async ({
 
 for (const theme of ["light", "dark"] as const) {
   for (const width of [320, 800, 1280]) {
-    test(`keeps About Mochi quiet and accessible at ${width}px in ${theme} mode`, async ({
+    test(`keeps About Mochi accessible inside stats at ${width}px in ${theme} mode`, async ({
       page,
     }) => {
       await page.emulateMedia({ colorScheme: theme });
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
-      const footer = page.getByRole("contentinfo", { name: "About Mochi" });
-      const disclosure = footer.locator("summary");
-      const heading = footer.getByRole("heading", {
+      const footer = page.getByRole("contentinfo", { name: "Mochi" });
+      const trigger = footer.getByRole("button", { name: "Stats for nerds" });
+      const dialog = page.getByRole("dialog", { name: "Stats for nerds" });
+      const disclosure = dialog.locator(".about-mochi > summary");
+      const heading = dialog.getByRole("heading", {
         name: "Your devices, together",
       });
       await expect(
         footer.getByText("File sharing that just works."),
       ).toBeVisible();
       await expect(heading).not.toBeVisible();
-      await expect(footer.locator("details")).toHaveCount(1);
-      await expect(footer.locator("details[open]")).toHaveCount(0);
+      await expect(trigger).toBeVisible();
+      await expect(dialog).not.toBeVisible();
       const footerBox = (await footer.boundingBox())!;
       const helpBox = (await page
         .getByRole("region", { name: "How it works" })
@@ -139,6 +141,10 @@ for (const theme of ["light", "dark"] as const) {
         path: `test-results/about-${theme}-${width}-closed-${test.info().project.name}.png`,
         fullPage: true,
       });
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      await expect(dialog).toBeVisible();
+      await expect(heading).not.toBeVisible();
       await disclosure.focus();
       await page.keyboard.press("Enter");
       await expect(heading).toBeVisible();
@@ -184,8 +190,12 @@ for (const theme of ["light", "dark"] as const) {
       await page.keyboard.press("Space");
       await expect(heading).not.toBeVisible();
       await expect(disclosure).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(dialog).not.toBeVisible();
+      await expect(trigger).toBeFocused();
       await page.evaluate(() => window.scrollTo(0, 0));
       expect(await workspace.boundingBox()).toEqual(workspaceBefore);
+      await trigger.click();
       await disclosure.click();
       await expect(heading).toBeVisible();
     });
