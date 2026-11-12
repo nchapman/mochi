@@ -4,8 +4,10 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
+  Clock,
   Copy,
   Link2,
+  Link2Off,
   LoaderCircle,
   LockKeyhole,
   Plus,
@@ -351,7 +353,11 @@ export default function App() {
             ) : (
               <div className="paired-panel">
                 <div className="paired-icon ended">
-                  <RotateCcw size={23} />
+                  {drop.status === "expired" ? (
+                    <Clock size={23} aria-hidden="true" />
+                  ) : (
+                    <Link2Off size={23} aria-hidden="true" />
+                  )}
                 </div>
                 <h3>
                   {drop.status === "expired"
