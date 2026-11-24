@@ -9,10 +9,9 @@
     "build": "npm run lint && vite build --config web/vite.config.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "test:traffic": "python3 -m unittest discover -s deploy -p '*_test.py'",
     "format": "prettier --write . && cargo fmt",
     "format:check": "prettier --check .",
-    "check": "npm run format:check && npm run build && npm test && npm run test:traffic && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test",
+    "check": "npm run format:check && npm run build && npm test && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test",
     "build:release": "npm run build && cargo build --release"
   },
   "dependencies": {

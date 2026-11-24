@@ -37,11 +37,9 @@ mise run start
 
 Open **http://127.0.0.1:3000**. The binary embeds all frontend assets, even in debug builds. Always run `npm run build` before a standalone `cargo build`, `cargo run`, or `cargo test`; `mise run build`, `check`, `dev`, and `e2e` do this for you.
 
-### Deploy with Docker Compose
+### Deploy with Vamos
 
-The repository includes a multi-stage `Dockerfile` and a **Caddy + Mochi + coturn** Compose stack for a public IPv4 Linux VPS. Caddy provides automatic HTTPS, Mochi stays on a private network, and coturn handles relay traffic separately. No Cloudflare or tunnel is required.
-
-Follow **[the deployment guide](docs/deployment.md)** for DNS, `.env`, firewall rules, secret generation, and startup. The initial stack supports TURN over UDP/TCP, not TURN-over-TLS; Caddy's website HTTPS does not provide TURN TLS.
+[`vamos.yaml`](vamos.yaml) defines both production services: `web` serves Mochi over HTTPS and WebSocket through Caddy, and `turn` runs coturn on the host network for clients that need a relay. Follow [the deployment guide](docs/deployment.md) to deploy from this checkout and verify transfers.
 
 ### Use two actual devices
 
@@ -155,8 +153,6 @@ mise run e2e                    # Real Chromium and WebKit file transfers
 mise exec -- npm run format     # Format frontend/docs and Rust
 mise run build                  # Release binary with embedded UI
 ```
-
-Python 3.10+ is required for the host traffic-control tests included in `check`. They use only the standard library; `npm run test:traffic` runs them independently. Linux kernel smoke tests for the deployment controls are documented in [the deployment guide](docs/deployment.md).
 
 `tsconfig.json` is the source of truth for TypeScript linting across the app, unit tests, browser tests, and tool configs. `mise run lint` (or `npm run lint`) runs the compiler without emitting files: strict type checks, unused locals/parameters, missing returns, switch fallthrough, explicit overrides, and Vite-compatible module checks. Builds run the same lint command, so `mise run check` includes it too. Prettier handles formatting separately; no additional JavaScript linting framework is needed.
 
