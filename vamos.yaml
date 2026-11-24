@@ -1,0 +1,30 @@
+app: mochi
+services:
+  web:
+    build: .
+    http:
+      port: 3000
+      health: /healthz
+      domains:
+        - hellomochi.org
+      cache: false
+    resources:
+      memory: 256m
+    env:
+      MOCHI_ORIGIN: https://hellomochi.org
+      # Observed TCP peer for Caddy on iof3021. Recheck if the app bridge is recreated.
+      MOCHI_TRUSTED_PROXY: "172.18.0.1"
+      MOCHI_STUN_URL: stun:turn.hellomochi.org:3478
+      MOCHI_TURN_URL: turn:turn.hellomochi.org:3478?transport=udp,turn:turn.hellomochi.org:3478?transport=tcp
+    secrets:
+      MOCHI_TURN_SECRET: turn-secret
+  turn:
+    build:
+      context: deploy/turn
+      dockerfile: Dockerfile
+    network_mode: host
+    volume: turn-data:/var/lib/coturn
+    resources:
+      memory: 256m
+    secrets:
+      TURN_SECRET: turn-secret
