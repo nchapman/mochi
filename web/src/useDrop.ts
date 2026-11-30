@@ -32,7 +32,6 @@ export function useDrop() {
   const nameRef = useRef(name);
   const [peer, setPeer] = useState("");
   const [status, setStatus] = useState<Status>("loading");
-  const [route, setRoute] = useState<ConnectionRoute>("checking");
   const [displayRoute, setDisplayRoute] = useState<ConnectionRoute>("checking");
   const [failure, setFailure] = useState<{
     message: string;
@@ -62,9 +61,7 @@ export function useDrop() {
     const next = await readConnectionRoute(pc);
     // A slower background sample must not overwrite a newer offer/accept check.
     if (connection.current === pc && routeSample.current === sample) {
-      setRoute(next);
-      // A missing observation isn't a route change. Retain only the badge;
-      // admission and size limits still use the fresh, conservative sample.
+      // A missing observation isn't a route change; retain the last known badge.
       setDisplayRoute((previous) =>
         next === "checking" && pc.connectionState === "connected"
           ? previous
@@ -89,7 +86,6 @@ export function useDrop() {
     setIdentity(undefined);
     setPeer("");
     setStatus("loading");
-    setRoute("checking");
     setDisplayRoute("checking");
     // Keep the invite across StrictMode's effect replay, consume it only once
     // the live socket is ready, and remove the bearer code from browser history.
@@ -398,23 +394,14 @@ export function useDrop() {
       );
     }
   };
-  const transferAction = async (
-    fn: (current: FileTransfer, route: ConnectionRoute) => void,
-  ) => {
+  const transferAction = (fn: (current: FileTransfer) => void) => {
     const current = engine.current;
     const pc = connection.current;
     if (!current || pc?.connectionState !== "connected") {
       setError("Connect your other device first.");
       return;
     }
-    const next = await refreshRoute(pc);
-    // A reset/disconnect while getStats is pending must not act on a new session.
-    if (engine.current !== current || connection.current !== pc) return;
-    if (pc.connectionState !== "connected") {
-      setError("The other device disconnected.");
-      return;
-    }
-    action(() => fn(current, next));
+    action(() => fn(current));
   };
   return {
     diagnostics,
@@ -437,7 +424,6 @@ export function useDrop() {
       }),
     peer,
     status,
-    route,
     displayRoute,
     error: failure.message,
     errorSource: failure.source,
@@ -464,13 +450,10 @@ export function useDrop() {
         socket.current.dispatchEvent(new Event("mochi-join"));
         setJoining(true);
       }, "code"),
-    offer: (files: File[]) =>
-      transferAction((current, next) => current.offer(files, next)),
+    offer: (files: File[]) => transferAction((current) => current.offer(files)),
     accept: () => {
       const offered = transfers.incoming;
-      if (offered)
-        return transferAction((current, next) => current.accept(next, offered));
-      return undefined;
+      if (offered) transferAction((current) => current.accept(offered));
     },
     decline: () => action(() => engine.current?.decline()),
     cancel: (direction: "incoming" | "outgoing") =>

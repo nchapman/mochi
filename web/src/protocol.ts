@@ -1,14 +1,9 @@
 export const MAX_TOTAL_SIZE = 250 * 1024 * 1024;
-export const MAX_RELAY_SIZE = 100 * 1024 * 1024;
 export const MAX_FILES = 20;
 export const CHUNK_SIZE = 16 * 1024;
 export const HIGH_WATER = 1024 * 1024;
 
 export type ConnectionRoute = "direct" | "relay" | "checking";
-
-export function dropLimit(route: ConnectionRoute): number {
-  return route === "direct" ? MAX_TOTAL_SIZE : MAX_RELAY_SIZE;
-}
 
 export type FileDetails = { name: string; size: number; mime: string };
 export type Offer = {

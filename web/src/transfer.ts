@@ -1,13 +1,11 @@
 import {
   CHUNK_SIZE,
   HIGH_WATER,
-  dropLimit,
   parseControl,
   safeFilename,
   validateFiles,
   waitForBuffer,
   type Control,
-  type ConnectionRoute,
   type FileDetails,
   type Offer,
 } from "./protocol";
@@ -101,7 +99,7 @@ export class FileTransfer {
     this.channel.send(JSON.stringify(message));
   }
 
-  offer(files: File[], route: ConnectionRoute = "checking") {
+  offer(files: File[]) {
     if (active(this.state.outgoing))
       throw new Error("Finish your current send first.");
     const offer: Offer = {
@@ -113,7 +111,6 @@ export class FileTransfer {
           size: file.size,
           mime: file.type.slice(0, 255),
         })),
-        dropLimit(route),
       ),
     };
     this.send(offer);
@@ -123,13 +120,11 @@ export class FileTransfer {
     this.emit();
   }
 
-  accept(route: ConnectionRoute = "checking", expected = this.state.incoming) {
+  accept(expected = this.state.incoming) {
     const incoming = this.state.incoming;
-    // Route sampling is asynchronous: never accept a replacement offer using
-    // consent that belonged to the previous one.
     if (!incoming || incoming !== expected || incoming.status !== "offered")
       return;
-    validateFiles(incoming.files, dropLimit(route));
+    validateFiles(incoming.files);
     this.send({ type: "accept", id: incoming.id });
     // Receive & replace is explicit consent to discard the previous saved-in-tab drop.
     this.clearCompleted();

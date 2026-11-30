@@ -41,7 +41,7 @@ for (const width of [1280, 800, 390, 320]) {
     ).toBeVisible();
     await expect(
       page.locator(".send-card").getByText("Up to 20 files", { exact: false }),
-    ).toContainText("100 MB total");
+    ).toContainText("250 MB total");
     const encrypted = page.locator(".send-card .status-pill");
     await expect(encrypted).toHaveText("Encrypted");
     await expect(encrypted).toBeVisible();

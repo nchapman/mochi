@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readConnectionRoute, routeFromStats } from "./connection-route";
-import { dropLimit, MAX_RELAY_SIZE, MAX_TOTAL_SIZE } from "./protocol";
 
 function stats(local = "host", remote = "srflx") {
   return new Map<string, Record<string, unknown>>([
@@ -90,31 +89,23 @@ describe("connection route limits", () => {
     expect(result).toHaveBeenCalledTimes(1);
   });
   it.each(["host", "srflx", "prflx"])(
-    "allows 250 MiB for confirmed %s direct candidates",
+    "identifies %s candidates as direct",
     (type) => {
-      const route = routeFromStats(stats(type));
-      expect(route).toBe("direct");
-      expect(dropLimit(route)).toBe(MAX_TOTAL_SIZE);
+      expect(routeFromStats(stats(type))).toBe("direct");
     },
   );
   it.each([
     ["relay", "host"],
     ["host", "relay"],
-  ])(
-    "limits either end's relay candidate to 100 MiB (%s / %s)",
-    (local, remote) => {
-      const route = routeFromStats(stats(local, remote));
-      expect(route).toBe("relay");
-      expect(dropLimit(route)).toBe(MAX_RELAY_SIZE);
-    },
-  );
+  ])("identifies either end's relay candidate (%s / %s)", (local, remote) => {
+    expect(routeFromStats(stats(local, remote))).toBe("relay");
+  });
   it.each(["transport", "pair", "local", "remote"])(
     "does not infer direct when %s stats are missing",
     (missing) => {
       const report = stats();
       report.delete(missing);
       expect(routeFromStats(report)).toBe("checking");
-      expect(dropLimit(routeFromStats(report))).toBe(MAX_RELAY_SIZE);
     },
   );
   it("requires a successful selected pair and known candidate types", () => {

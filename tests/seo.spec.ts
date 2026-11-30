@@ -169,7 +169,6 @@ for (const theme of ["light", "dark"] as const) {
         footer.getByText("Both devices need internet", { exact: false }),
       ).toBeVisible();
       await expect(footer.getByText("250 MB", { exact: false })).toBeVisible();
-      await expect(footer.getByText("100 MB", { exact: false })).toBeVisible();
       const comparison = footer.getByText("AirDrop or LocalSend", {
         exact: false,
       });

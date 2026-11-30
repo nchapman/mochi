@@ -176,7 +176,7 @@ test("route badges survive reporting gaps but follow confirmed route changes", a
       p.sender.getByText("Encrypted · Relayed", { exact: true }),
     ).toBeVisible();
     await expect(
-      p.sender.getByText("Up to 20 files · 100 MB total"),
+      p.sender.getByText("Up to 20 files · 250 MB total"),
     ).toBeVisible();
     await p.sender.evaluate(() =>
       sessionStorage.setItem("mochi-test-route", "direct"),

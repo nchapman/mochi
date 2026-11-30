@@ -14,7 +14,7 @@ import {
   Share,
   ShieldCheck,
 } from "lucide-react";
-import { dropLimit, formatCode } from "./protocol";
+import { MAX_TOTAL_SIZE, formatCode } from "./protocol";
 import { pairingUrl } from "./pairing-link";
 import { useDrop } from "./useDrop";
 import { PairingQr } from "./PairingQr";
@@ -510,8 +510,8 @@ export default function App() {
                 }}
               />
               <span className="file-limit">
-                Up to 20 files <span>·</span>{" "}
-                {dropLimit(drop.route) / 1024 / 1024} MB total
+                Up to 20 files <span>·</span> {MAX_TOTAL_SIZE / 1024 / 1024} MB
+                total
               </span>
             </div>
           </div>
@@ -596,9 +596,8 @@ export default function App() {
             <section>
               <h2>A little room to share</h2>
               <p>
-                Up to 20 files per drop: 250 MB on a confirmed direct
-                connection, or 100 MB when relayed or still being checked.
-                Smaller batches are gentler on your phone’s memory.
+                Up to 20 files and 250 MB per drop. Smaller batches are gentler
+                on your phone’s memory.
               </p>
             </section>
           </div>
