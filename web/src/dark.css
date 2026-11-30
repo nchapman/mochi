@@ -185,6 +185,11 @@
     background: var(--dark-raised);
     border-color: var(--green);
   }
+  @media (max-width: 650px) {
+    .send-card:not(.is-connected):not(.has-transfers) .drop-zone h2 {
+      color: var(--dark-secondary);
+    }
+  }
   .file-sheet {
     background: #46533e;
     border-color: #68795a;

@@ -1230,6 +1230,29 @@ label {
   .is-connected .connection-pair {
     margin: 24px 0 20px;
   }
+  .send-card:not(.is-connected):not(.has-transfers) {
+    padding: 14px 16px;
+  }
+  .send-card:not(.is-connected):not(.has-transfers) .drop-zone {
+    border: 0;
+    min-height: 0;
+    margin: 8px 0 0;
+    padding: 0;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .send-card:not(.is-connected):not(.has-transfers) .floating-file,
+  .send-card:not(.is-connected):not(.has-transfers) .choose-button,
+  .send-card:not(.is-connected):not(.has-transfers) .file-limit {
+    display: none;
+  }
+  .send-card:not(.is-connected):not(.has-transfers) .drop-zone h2 {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: -0.1px;
+    margin: 0;
+    color: #6f7864;
+  }
   .about-content {
     grid-template-columns: 1fr;
     gap: 20px;

@@ -186,9 +186,18 @@ for (const width of [320, 390, 1280]) {
           .getByRole("button", { name: "Start a new drop" })
           .click();
         await expect(receiver.getByTestId("pairing-code")).toBeVisible();
-        await expect(
-          receiver.getByRole("button", { name: "Choose files", exact: true }),
-        ).toBeDisabled();
+        const choose = receiver.getByRole("button", {
+          name: "Choose files",
+          exact: true,
+        });
+        if (width <= 650) {
+          await expect(choose).toBeHidden();
+          expect(
+            (await receiver.locator(".send-card").boundingBox())!.height,
+          ).toBeLessThanOrEqual(90);
+        } else {
+          await expect(choose).toBeDisabled();
+        }
       } finally {
         await a.close();
         await b.close();

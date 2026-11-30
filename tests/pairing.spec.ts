@@ -340,7 +340,10 @@ test("connecting stays full and connected mobile details are optional", async ({
     ).toBeVisible();
     await expect(
       guest.getByRole("button", { name: "Choose files", exact: true }),
-    ).toBeDisabled();
+    ).toBeHidden();
+    await expect(
+      guest.getByRole("heading", { name: "Connect your devices first" }),
+    ).toBeVisible();
     await guest.evaluate(() =>
       (window as Window & { resumeOffer?: () => void }).resumeOffer!(),
     );

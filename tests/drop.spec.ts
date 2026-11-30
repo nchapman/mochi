@@ -289,7 +289,13 @@ test("works at a phone-sized viewport without horizontal overflow", async ({
   ).toBe(true);
   await expect(
     page.getByRole("button", { name: "Choose files", exact: true }),
-  ).toBeDisabled();
+  ).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Connect your devices first" }),
+  ).toBeVisible();
+  expect(
+    (await page.locator(".send-card").boundingBox())!.height,
+  ).toBeLessThanOrEqual(90);
   await page.screenshot({
     path: "test-results/mochi-mobile.png",
     fullPage: true,

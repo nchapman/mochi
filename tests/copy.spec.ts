@@ -54,9 +54,15 @@ for (const width of [1280, 800, 390, 320]) {
     await expect(
       page.getByRole("heading", { name: "Connect your devices first" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Choose files", exact: true }),
-    ).toBeDisabled();
+    const choose = page.getByRole("button", {
+      name: "Choose files",
+      exact: true,
+    });
+    if (width <= 650) {
+      await expect(choose).toBeHidden();
+    } else {
+      await expect(choose).toBeDisabled();
+    }
     const help = page.getByRole("region", {
       name: "How it works",
       exact: true,
@@ -93,6 +99,7 @@ for (const width of [1280, 800, 390, 320]) {
     } else {
       expect(Math.abs(deviceCard.x - sendCard.x)).toBeLessThan(1);
       expect(sendCard.y).toBeGreaterThan(deviceCard.y + deviceCard.height);
+      expect(sendCard.height).toBeLessThanOrEqual(90);
     }
     const helpBox = (await help.boundingBox())!;
     expect(helpBox.y).toBeGreaterThan(

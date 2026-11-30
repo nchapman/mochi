@@ -62,7 +62,8 @@ for (const colorScheme of ["light", "dark"] as const) {
           ".status-pill",
           ".code-label",
           ".identity-text p",
-          ".file-limit",
+          ".drop-zone h2",
+          ...(width > 650 ? [".file-limit"] : []),
           ".how-steps p",
         ]) {
           for (const element of await page.locator(selector).all())
