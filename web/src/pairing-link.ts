@@ -28,13 +28,3 @@ export function parsePairingInvite(hash: string): PairingInvite | null {
   }
   return { code };
 }
-
-export function isLoopbackUrl(currentUrl: string): boolean {
-  const hostname = new URL(currentUrl).hostname;
-  return (
-    hostname === "localhost" ||
-    hostname.endsWith(".localhost") ||
-    hostname === "[::1]" ||
-    /^127\./.test(hostname)
-  );
-}

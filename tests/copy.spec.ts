@@ -33,9 +33,7 @@ for (const width of [1280, 800, 390, 320]) {
     expect(descriptionBox.x).toBeGreaterThan(logoBox.x + logoBox.width);
     const headerBox = (await header.boundingBox())!;
     await expect(
-      page.getByText("Enter this code on your other device, or share a link.", {
-        exact: true,
-      }),
+      page.getByText("Scan or share to connect", { exact: true }),
     ).toBeVisible();
     await expect(page.getByLabel("Your other device's code")).toBeVisible();
     await expect(

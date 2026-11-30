@@ -61,7 +61,6 @@ for (const colorScheme of ["light", "dark"] as const) {
           ".card-label",
           ".status-pill",
           ".code-label",
-          ".code-hint",
           ".identity-text p",
           ".file-limit",
           ".how-steps p",
@@ -74,9 +73,6 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(
         page.getByRole("img", { name: /^Scan to pair with/ }),
       ).toBeVisible();
-      if (colorScheme === "dark") {
-        await expectReadable(page.locator(".qr-warning"));
-      }
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

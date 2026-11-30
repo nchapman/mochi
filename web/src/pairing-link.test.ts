@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLoopbackUrl, pairingUrl, parsePairingInvite } from "./pairing-link";
+import { pairingUrl, parsePairingInvite } from "./pairing-link";
 
 describe("QR pairing links", () => {
   it("uses the current origin/path and keeps the code only in the fragment", () => {
@@ -33,21 +33,5 @@ describe("QR pairing links", () => {
   it("leaves unrelated navigation fragments alone", () => {
     expect(parsePairingInvite("#how-it-works")).toBeNull();
     expect(parsePairingInvite("")).toBeNull();
-  });
-  it.each([
-    "http://localhost:3000",
-    "http://127.0.0.1:5173",
-    "http://127.0.0.2",
-    "http://[::1]:3000",
-    "https://drop.localhost",
-  ])("recognizes loopback addresses: %s", (url) => {
-    expect(isLoopbackUrl(url)).toBe(true);
-  });
-  it.each([
-    "https://drop.example.com",
-    "https://192.168.1.5",
-    "https://localhost.example.com",
-  ])("does not mistake a shared address for loopback: %s", (url) => {
-    expect(isLoopbackUrl(url)).toBe(false);
   });
 });

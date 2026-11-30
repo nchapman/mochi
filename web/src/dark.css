@@ -51,7 +51,6 @@
   .identity-text p,
   .code-label,
   .code-label span:last-child,
-  .code-hint,
   label,
   .file-limit,
   .how-steps p,
@@ -127,10 +126,13 @@
     );
   }
 
-  .own-code,
+  .pairing-invite,
   .join-row input {
     background: var(--dark-inset);
     border-color: var(--dark-control-border);
+  }
+  .own-code {
+    border-top-color: var(--line);
   }
   .join-row input {
     color: var(--dark-text);
@@ -141,22 +143,10 @@
   .join-row input[aria-invalid="true"] {
     border-color: var(--dark-warning-text);
   }
-  .qr-panel {
-    background: var(--dark-inset);
-    border-color: var(--line);
-  }
-  /* The QR itself retains its white quiet zone for reliable camera scanning. */
-  .qr-panel > svg {
-    border-radius: 6px;
-  }
   .qr-placeholder {
     background: var(--dark-surface);
     color: var(--dark-muted);
   }
-  .qr-panel p {
-    color: var(--dark-secondary);
-  }
-  .qr-panel .qr-warning,
   .replacement-warning,
   .code-error {
     color: var(--dark-warning-text);

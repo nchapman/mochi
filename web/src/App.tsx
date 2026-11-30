@@ -5,14 +5,13 @@ import {
   Check,
   ChevronDown,
   Clock,
-  Copy,
   Link2,
   Link2Off,
   LoaderCircle,
   LockKeyhole,
   Plus,
   RotateCcw,
-  Share2,
+  Share,
   ShieldCheck,
 } from "lucide-react";
 import { dropLimit, formatCode } from "./protocol";
@@ -154,20 +153,17 @@ function DeviceConnection({
 export default function App() {
   const drop = useDrop();
   const [code, setCode] = useState("");
-  const [copied, setCopied] = useState(false);
   const [shared, setShared] = useState(false);
-  const [copyError, setCopyError] = useState("");
+  const [shareError, setShareError] = useState("");
   const [dragging, setDragging] = useState(false);
   const [now, setNow] = useState(Date.now());
   const fileInput = useRef<HTMLInputElement>(null);
-  const copyTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const shareTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const dragDepth = useRef(0);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => {
       clearInterval(timer);
-      clearTimeout(copyTimer.current);
       clearTimeout(shareTimer.current);
     };
   }, []);
@@ -176,7 +172,7 @@ export default function App() {
   const ended = drop.status === "expired" || drop.status === "disconnected";
   const codeError =
     drop.errorSource === "code" && drop.status === "waiting" ? drop.error : "";
-  const noticeError = (codeError ? "" : drop.error) || copyError;
+  const noticeError = (codeError ? "" : drop.error) || shareError;
   const sending =
     drop.transfers.outgoing?.status === "offered" ||
     drop.transfers.outgoing?.status === "transferring";
@@ -191,10 +187,8 @@ export default function App() {
   );
   const reset = () => {
     setCode("");
-    setCopied(false);
     setShared(false);
-    setCopyError("");
-    clearTimeout(copyTimer.current);
+    setShareError("");
     clearTimeout(shareTimer.current);
     drop.reset();
   };
@@ -204,20 +198,6 @@ export default function App() {
     setDragging(false);
     const files = Array.from(event.dataTransfer.files);
     if (files.length && paired && !sending) drop.offer(files);
-  };
-  const copy = async () => {
-    if (!drop.identity) return;
-    try {
-      await navigator.clipboard.writeText(formatCode(drop.identity.code));
-      setShared(false);
-      clearTimeout(shareTimer.current);
-      setCopied(true);
-      setCopyError("");
-      clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopyError("Copy unavailable. Select the code above to copy it.");
-    }
   };
   const share = async () => {
     if (!drop.identity) return;
@@ -232,11 +212,9 @@ export default function App() {
     ) {
       try {
         await navigator.share(shareData);
-        setCopied(false);
         setShared(false);
-        clearTimeout(copyTimer.current);
         clearTimeout(shareTimer.current);
-        setCopyError("");
+        setShareError("");
         return;
       } catch (error) {
         if (
@@ -249,15 +227,13 @@ export default function App() {
     }
     try {
       await navigator.clipboard.writeText(url);
-      setCopied(false);
-      clearTimeout(copyTimer.current);
       setShared(true);
-      setCopyError("");
+      setShareError("");
       clearTimeout(shareTimer.current);
       shareTimer.current = setTimeout(() => setShared(false), 2000);
     } catch {
-      setCopyError(
-        "Sharing unavailable. Scan the QR code or copy the code above.",
+      setShareError(
+        "Sharing unavailable. Scan the QR code or enter the code manually.",
       );
     }
   };
@@ -334,29 +310,20 @@ export default function App() {
               />
             ) : !ended ? (
               <>
-                <PairingQr code={drop.identity?.code} name={drop.name} />
-                <div className="code-label">
-                  <span>Pairing code</span>
-                  <span>
-                    {drop.identity
-                      ? `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")} left`
-                      : "Loading…"}
-                  </span>
-                </div>
-                <div className="own-code" aria-busy={!drop.identity}>
-                  <code data-testid="pairing-code">
-                    {formatCode(drop.identity?.code ?? "")}
-                  </code>
-                  <div className="code-actions">
-                    <button
-                      className="icon-button copy-button"
-                      disabled={!drop.identity}
-                      onClick={() => void copy()}
-                      aria-label={copied ? "Code copied" : "Copy pairing code"}
-                      title={copied ? "Code copied" : "Copy pairing code"}
-                    >
-                      {copied ? <Check size={18} /> : <Copy size={18} />}
-                    </button>
+                <div className="pairing-invite">
+                  <div className="code-label">
+                    <span>Scan or share to connect</span>
+                    <span>
+                      {drop.identity
+                        ? `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")} left`
+                        : "Loading…"}
+                    </span>
+                  </div>
+                  <PairingQr code={drop.identity?.code} name={drop.name} />
+                  <div className="own-code" aria-busy={!drop.identity}>
+                    <code data-testid="pairing-code">
+                      {formatCode(drop.identity?.code ?? "")}
+                    </code>
                     <button
                       className="icon-button share-button"
                       disabled={!drop.identity}
@@ -368,13 +335,10 @@ export default function App() {
                         shared ? "Pairing link copied" : "Share pairing link"
                       }
                     >
-                      {shared ? <Check size={18} /> : <Share2 size={18} />}
+                      {shared ? <Check size={18} /> : <Share size={18} />}
                     </button>
                   </div>
                 </div>
-                <p className="code-hint">
-                  Enter this code on your other device, or share a link.
-                </p>
                 <div className="or-divider">
                   <span>OR</span>
                 </div>

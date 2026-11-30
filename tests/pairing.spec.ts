@@ -35,7 +35,6 @@ test("a scanned QR pairs automatically, scrubs the URL, and stays single-use", a
     expect(invite.origin).toBe(new URL(host.url()).origin);
     expect(invite.search).toBe("");
     expect(invite.hash).toBe(`#join=${code}`);
-    await expect(host.getByText(/This is a localhost address/)).toBeVisible();
     await host.screenshot({
       path: `test-results/qr-${test.info().project.name}.png`,
       fullPage: true,
