@@ -12,9 +12,11 @@ import {
   LockKeyhole,
   Plus,
   RotateCcw,
+  Share2,
   ShieldCheck,
 } from "lucide-react";
 import { dropLimit, formatCode } from "./protocol";
+import { pairingUrl } from "./pairing-link";
 import { useDrop } from "./useDrop";
 import { PairingQr } from "./PairingQr";
 import { PairingCodeInput } from "./PairingCodeInput";
@@ -153,17 +155,20 @@ export default function App() {
   const drop = useDrop();
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
+  const [shared, setShared] = useState(false);
   const [copyError, setCopyError] = useState("");
   const [dragging, setDragging] = useState(false);
   const [now, setNow] = useState(Date.now());
   const fileInput = useRef<HTMLInputElement>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const shareTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const dragDepth = useRef(0);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => {
       clearInterval(timer);
       clearTimeout(copyTimer.current);
+      clearTimeout(shareTimer.current);
     };
   }, []);
   const paired = drop.status === "connected";
@@ -187,7 +192,10 @@ export default function App() {
   const reset = () => {
     setCode("");
     setCopied(false);
+    setShared(false);
     setCopyError("");
+    clearTimeout(copyTimer.current);
+    clearTimeout(shareTimer.current);
     drop.reset();
   };
   const handleDrop = (event: DragEvent) => {
@@ -201,12 +209,56 @@ export default function App() {
     if (!drop.identity) return;
     try {
       await navigator.clipboard.writeText(formatCode(drop.identity.code));
+      setShared(false);
+      clearTimeout(shareTimer.current);
       setCopied(true);
       setCopyError("");
       clearTimeout(copyTimer.current);
       copyTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopyError("Copy unavailable. Select the code above to copy it.");
+    }
+  };
+  const share = async () => {
+    if (!drop.identity) return;
+    const url = pairingUrl(window.location.href, drop.identity.code);
+    const shareData = {
+      title: "Connect on Mochi",
+      url,
+    };
+    if (
+      typeof navigator.share === "function" &&
+      (!navigator.canShare || navigator.canShare(shareData))
+    ) {
+      try {
+        await navigator.share(shareData);
+        setCopied(false);
+        setShared(false);
+        clearTimeout(copyTimer.current);
+        clearTimeout(shareTimer.current);
+        setCopyError("");
+        return;
+      } catch (error) {
+        if (
+          (error instanceof DOMException || error instanceof Error) &&
+          error.name === "AbortError"
+        ) {
+          return;
+        }
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(false);
+      clearTimeout(copyTimer.current);
+      setShared(true);
+      setCopyError("");
+      clearTimeout(shareTimer.current);
+      shareTimer.current = setTimeout(() => setShared(false), 2000);
+    } catch {
+      setCopyError(
+        "Sharing unavailable. Scan the QR code or copy the code above.",
+      );
     }
   };
 
@@ -282,6 +334,7 @@ export default function App() {
               />
             ) : !ended ? (
               <>
+                <PairingQr code={drop.identity?.code} name={drop.name} />
                 <div className="code-label">
                   <span>Pairing code</span>
                   <span>
@@ -294,23 +347,34 @@ export default function App() {
                   <code data-testid="pairing-code">
                     {formatCode(drop.identity?.code ?? "")}
                   </code>
-                  <button
-                    className="icon-button copy-button"
-                    disabled={!drop.identity}
-                    onClick={() => void copy()}
-                    aria-label={copied ? "Code copied" : "Copy pairing code"}
-                  >
-                    {copied ? <Check size={19} /> : <Copy size={19} />}
-                  </button>
+                  <div className="code-actions">
+                    <button
+                      className="icon-button copy-button"
+                      disabled={!drop.identity}
+                      onClick={() => void copy()}
+                      aria-label={copied ? "Code copied" : "Copy pairing code"}
+                      title={copied ? "Code copied" : "Copy pairing code"}
+                    >
+                      {copied ? <Check size={18} /> : <Copy size={18} />}
+                    </button>
+                    <button
+                      className="icon-button share-button"
+                      disabled={!drop.identity}
+                      onClick={() => void share()}
+                      aria-label={
+                        shared ? "Pairing link copied" : "Share pairing link"
+                      }
+                      title={
+                        shared ? "Pairing link copied" : "Share pairing link"
+                      }
+                    >
+                      {shared ? <Check size={18} /> : <Share2 size={18} />}
+                    </button>
+                  </div>
                 </div>
                 <p className="code-hint">
-                  Enter this code on your other device.
+                  Enter this code on your other device, or share a link.
                 </p>
-                <PairingQr
-                  key={drop.identity?.code}
-                  code={drop.identity?.code}
-                  name={drop.name}
-                />
                 <div className="or-divider">
                   <span>OR</span>
                 </div>

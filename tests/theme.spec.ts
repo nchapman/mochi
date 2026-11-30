@@ -71,6 +71,12 @@ for (const colorScheme of ["light", "dark"] as const) {
         }
         await expectReadable(page.getByTestId("pairing-code"));
       }
+      await expect(
+        page.getByRole("img", { name: /^Scan to pair with/ }),
+      ).toBeVisible();
+      if (colorScheme === "dark") {
+        await expectReadable(page.locator(".qr-warning"));
+      }
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -80,22 +86,6 @@ for (const colorScheme of ["light", "dark"] as const) {
         path: `test-results/theme-${colorScheme}-${width}-${test.info().project.name}.png`,
         fullPage: true,
       });
-      await page.getByRole("button", { name: "Or scan to connect" }).click();
-      await expect(
-        page.getByRole("img", { name: /^Scan to pair with/ }),
-      ).toBeVisible();
-      if (colorScheme === "dark") {
-        await expectReadable(page.locator(".qr-warning"));
-        await page.screenshot({
-          path: `test-results/theme-dark-qr-${width}-${test.info().project.name}.png`,
-          fullPage: true,
-        });
-      }
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBe(true);
     });
   }
 }
@@ -139,7 +129,6 @@ test("dark QR scanning, consent, downloads, and replacement warnings stay usable
     await expect(sender.getByTestId("pairing-code")).not.toHaveText(
       "·····-·····",
     );
-    await sender.getByRole("button", { name: "Or scan to connect" }).click();
     const pixels = PNG.sync.read(
       await sender
         .getByRole("img", { name: /^Scan to pair with/ })

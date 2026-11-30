@@ -39,11 +39,14 @@ for (const width of [320, 800, 1280]) {
       await page.goto("/");
       await expect.poll(() => pending.length).toBeGreaterThan(0);
       await expect(page.getByTestId("pairing-code")).toHaveText("·····-·····");
-      const qr = page.getByRole("button", { name: "Or scan to connect" });
-      await expect(qr).toBeVisible();
-      await expect(qr).toBeDisabled();
+      await expect(
+        page.getByRole("img", { name: "Loading QR code" }),
+      ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Copy pairing code" }),
+      ).toBeDisabled();
+      await expect(
+        page.getByRole("button", { name: "Share pairing link" }),
       ).toBeDisabled();
       await expect(
         page.getByRole("button", { name: "Shuffle device name" }),
@@ -52,12 +55,12 @@ for (const width of [320, 800, 1280]) {
       await expect(
         page.getByRole("button", { name: "Connect", exact: true }),
       ).toBeDisabled();
-      await expect(page.locator(".qr-panel")).toHaveCount(0);
+      await expect(page.locator(".qr-panel")).toHaveCount(1);
       const name = await page.locator(".identity-text h2").innerText();
       const boxes = () =>
         page
           .locator(
-            ".site-header, .device-card, .send-card, .device-identity, .identity-text h2, .identity-text p, .device-card > .card-label > .status-pill, .code-label, .code-label span:last-child, .own-code, .own-code code, .copy-button, .code-hint, .qr-pairing, .or-divider, .join-row, footer",
+            ".site-header, .device-card, .send-card, .device-identity, .identity-text h2, .identity-text p, .device-card > .card-label > .status-pill, .qr-pairing, .qr-panel, .code-label, .code-label span:last-child, .own-code, .own-code code, .copy-button, .share-button, .code-hint, .or-divider, .join-row, footer",
           )
           .evaluateAll((elements) =>
             elements.map((element) => {
@@ -73,10 +76,15 @@ for (const width of [320, 800, 1280]) {
       await expect(page.getByTestId("pairing-code")).toHaveText(
         /^[A-Z0-9]{5}-[A-Z0-9]{5}$/,
       );
-      await expect(qr).toBeEnabled();
+      await expect(
+        page.getByRole("img", { name: `Scan to pair with ${name}` }),
+      ).toBeVisible();
       await expect(page.getByLabel("Your other device's code")).toBeEnabled();
       await expect(
         page.getByRole("button", { name: "Copy pairing code" }),
+      ).toBeEnabled();
+      await expect(
+        page.getByRole("button", { name: "Share pairing link" }),
       ).toBeEnabled();
       await expect(page.locator(".identity-text h2")).toHaveText(name);
       const after = await boxes();
@@ -89,10 +97,6 @@ for (const width of [320, 800, 1280]) {
           ).toBeLessThanOrEqual(0.5);
         }
       }
-      await qr.click();
-      await expect(
-        page.getByRole("img", { name: `Scan to pair with ${name}` }),
-      ).toBeVisible();
     });
   }
 }

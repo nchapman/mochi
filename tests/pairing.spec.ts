@@ -19,8 +19,11 @@ test("a scanned QR pairs automatically, scrubs the URL, and stays single-use", a
       "-",
       "",
     );
-    await host.getByRole("button", { name: "Or scan to connect" }).click();
     const qr = host.getByRole("img", { name: /^Scan to pair with/ });
+    await expect(qr).toBeVisible();
+    const qrBox = (await qr.boundingBox())!;
+    const codeBox = (await host.getByTestId("pairing-code").boundingBox())!;
+    expect(qrBox.y + qrBox.height).toBeLessThan(codeBox.y);
     const pixels = PNG.sync.read(await qr.screenshot());
     const scanned = jsQR(
       new Uint8ClampedArray(pixels.data),
@@ -91,6 +94,201 @@ test("invalid QR links show an error without disabling manual pairing", async ({
   );
   await expect(page.getByLabel("Your other device's code")).toBeEnabled();
   expect(new URL(page.url()).hash).toBe("");
+});
+
+test("share button uses Web Share API when available and ignores dismissal", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const calls: ShareData[] = [];
+    let nextError: Error | null = null;
+    let canShareResult = true;
+    let copied = "";
+    Object.assign(window, {
+      __shareCalls: calls,
+      __getCopied: () => copied,
+      __setNextShareError: (name: string | null) => {
+        nextError = name ? new DOMException("Share error", name) : null;
+      },
+      __setCanShare: (value: boolean) => {
+        canShareResult = value;
+      },
+    });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async (data: ShareData) => {
+        calls.push(data);
+        if (nextError) {
+          const err = nextError;
+          nextError = null;
+          throw err;
+        }
+      },
+    });
+    Object.defineProperty(navigator, "canShare", {
+      configurable: true,
+      value: () => canShareResult,
+    });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          copied = text;
+        },
+      },
+    });
+  });
+  await page.goto("/?unrelated=do-not-share");
+  await expect(page.getByTestId("pairing-code")).not.toHaveText("·····-·····");
+  const code = (await page.getByTestId("pairing-code").innerText()).replace(
+    "-",
+    "",
+  );
+  const shareButton = page.getByRole("button", { name: "Share pairing link" });
+  await shareButton.click();
+  const calls = await page.evaluate(
+    () => (window as Window & { __shareCalls?: ShareData[] }).__shareCalls!,
+  );
+  expect(calls).toHaveLength(1);
+  expect(calls[0].title).toBe("Connect on Mochi");
+  const sharedUrl = new URL(calls[0].url!);
+  expect(sharedUrl.origin).toBe(new URL(page.url()).origin);
+  expect(sharedUrl.search).toBe("");
+  expect(sharedUrl.hash).toBe(`#join=${code}`);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  // Dismissing the native share sheet does not show an error or copy.
+  await page.evaluate(() =>
+    (window as Window & { __setNextShareError?: (name: string | null) => void })
+      .__setNextShareError!("AbortError"),
+  );
+  await shareButton.click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(shareButton).toHaveAccessibleName("Share pairing link");
+  expect(
+    await page.evaluate(() =>
+      (window as Window & { __getCopied?: () => string }).__getCopied!(),
+    ),
+  ).toBe("");
+
+  // Non-AbortError share rejections fall back to copying the pairing URL.
+  await page.evaluate(() =>
+    (window as Window & { __setNextShareError?: (name: string | null) => void })
+      .__setNextShareError!("NotAllowedError"),
+  );
+  await shareButton.click();
+  await expect(
+    page.getByRole("button", { name: "Pairing link copied" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() =>
+      (window as Window & { __getCopied?: () => string }).__getCopied!(),
+    ),
+  ).toBe(sharedUrl.toString());
+
+  // Native share success clears any prior copied/shared button state.
+  await page.getByRole("button", { name: "Pairing link copied" }).click();
+  await expect(
+    page.getByRole("button", { name: "Share pairing link" }),
+  ).toBeVisible();
+
+  // canShare returning false skips navigator.share and copies the URL.
+  await page.evaluate(() =>
+    (window as Window & { __setCanShare?: (value: boolean) => void })
+      .__setCanShare!(false),
+  );
+  const callsBeforeCanShareFalse = await page.evaluate(
+    () =>
+      (window as Window & { __shareCalls?: ShareData[] }).__shareCalls!.length,
+  );
+  await shareButton.click();
+  expect(
+    await page.evaluate(
+      () =>
+        (window as Window & { __shareCalls?: ShareData[] }).__shareCalls!
+          .length,
+    ),
+  ).toBe(callsBeforeCanShareFalse);
+  await expect(
+    page.getByRole("button", { name: "Pairing link copied" }),
+  ).toBeVisible();
+});
+
+test("share button falls back to copying a working pairing URL and reports failure", async ({
+  browser,
+}) => {
+  const hostContext = await newDeviceContext(browser);
+  const guestContext = await newDeviceContext(browser);
+  try {
+    await hostContext.addInitScript(() => {
+      let copied = "";
+      let failClipboard = false;
+      Object.assign(window, {
+        __getCopied: () => copied,
+        __setFailClipboard: (value: boolean) => {
+          failClipboard = value;
+        },
+      });
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: undefined,
+      });
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: async (text: string) => {
+            if (failClipboard) throw new Error("Clipboard blocked");
+            copied = text;
+          },
+        },
+      });
+    });
+    const host = await hostContext.newPage();
+    await host.goto("/?unrelated=do-not-share");
+    await expect(host.getByTestId("pairing-code")).not.toHaveText(
+      "·····-·····",
+    );
+    const code = (await host.getByTestId("pairing-code").innerText()).replace(
+      "-",
+      "",
+    );
+    const shareButton = host.getByRole("button", {
+      name: "Share pairing link",
+    });
+    await shareButton.click();
+    await expect(
+      host.getByRole("button", { name: "Pairing link copied" }),
+    ).toBeVisible();
+    const copiedUrl = await host.evaluate(() =>
+      (window as Window & { __getCopied?: () => string }).__getCopied!(),
+    );
+    const invite = new URL(copiedUrl);
+    expect(invite.origin).toBe(new URL(host.url()).origin);
+    expect(invite.search).toBe("");
+    expect(invite.hash).toBe(`#join=${code}`);
+
+    // If clipboard is also blocked, show an alert notice.
+    await host.evaluate(() =>
+      (window as Window & { __setFailClipboard?: (value: boolean) => void })
+        .__setFailClipboard!(true),
+    );
+    await host.getByRole("button", { name: "Pairing link copied" }).click();
+    await expect(host.getByRole("alert")).toContainText("Sharing unavailable");
+
+    // Opening the copied URL connects the two devices.
+    const guest = await guestContext.newPage();
+    await guest.goto(copiedUrl);
+    for (const page of [host, guest]) {
+      await expect(
+        page
+          .getByRole("region", { name: "Device connection" })
+          .getByRole("heading", { name: "Connected", exact: true }),
+      ).toBeVisible();
+    }
+  } finally {
+    await hostContext.close();
+    await guestContext.close();
+  }
 });
 
 test("connecting stays full and connected mobile details are optional", async ({

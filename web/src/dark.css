@@ -106,7 +106,6 @@
   }
   .name-shuffle:hover:not(:disabled),
   .icon-button:hover:not(:disabled),
-  .qr-toggle:hover:not(:disabled),
   .file-download:hover,
   .button.secondary:hover {
     background: var(--dark-raised);
@@ -129,7 +128,6 @@
   }
 
   .own-code,
-  .qr-toggle,
   .join-row input {
     background: var(--dark-inset);
     border-color: var(--dark-control-border);
@@ -150,6 +148,10 @@
   /* The QR itself retains its white quiet zone for reliable camera scanning. */
   .qr-panel > svg {
     border-radius: 6px;
+  }
+  .qr-placeholder {
+    background: var(--dark-surface);
+    color: var(--dark-muted);
   }
   .qr-panel p {
     color: var(--dark-secondary);
