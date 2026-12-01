@@ -263,9 +263,7 @@ export default function App() {
               <span className="step">01</span>{" "}
               {paired || pairing ? "YOUR DEVICES" : "CONNECT DEVICES"}{" "}
               {!paired && !pairing && (
-                <span
-                  className={`status-pill connection-status-pill ${ended ? "offline" : ""}`}
-                >
+                <span className={`status-pill ${ended ? "offline" : ""}`}>
                   <span className="live-dot" />
                   {ended
                     ? "Offline"

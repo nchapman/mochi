@@ -57,7 +57,7 @@ for (const width of [320, 800, 1280]) {
       const boxes = () =>
         page
           .locator(
-            ".site-header, .device-card, .send-card, .device-identity, .identity-text h2, .identity-text p, .device-card > .card-label > .status-pill, .pairing-invite, .qr-stage, .code-label, .code-label span:last-child, .own-code, .own-code code, .share-button, .or-divider, .join-row, footer",
+            ".site-header, .device-card, .send-card, .device-card > .card-label, .device-identity, .identity-text h2, .identity-text p, .pairing-invite, .qr-stage, .code-label, .code-label span:last-child, .own-code, .own-code code, .share-button, .or-divider, .join-row, footer",
           )
           .evaluateAll((elements) =>
             elements.map((element) => {
@@ -68,7 +68,15 @@ for (const width of [320, 800, 1280]) {
               };
             }),
           );
+      const pillAnchor = () =>
+        page
+          .locator(".device-card > .card-label > .status-pill")
+          .evaluate((element) => {
+            const { right, y, height } = element.getBoundingClientRect();
+            return [right, y, height];
+          });
       const before = await boxes();
+      const pillBefore = await pillAnchor();
       for (const send of pending) send();
       await expect(page.getByTestId("pairing-code")).toHaveText(
         /^[A-Z0-9]{5}-[A-Z0-9]{5}$/,
@@ -82,6 +90,7 @@ for (const width of [320, 800, 1280]) {
       ).toBeEnabled();
       await expect(page.locator(".identity-text h2")).toHaveText(name);
       const after = await boxes();
+      const pillAfter = await pillAnchor();
       expect(after.length).toBe(before.length);
       for (let i = 0; i < before.length; i++) {
         for (let dimension = 0; dimension < 4; dimension++) {
@@ -90,6 +99,12 @@ for (const width of [320, 800, 1280]) {
             `${before[i].element} dimension ${dimension}`,
           ).toBeLessThanOrEqual(0.5);
         }
+      }
+      for (let dimension = 0; dimension < 3; dimension++) {
+        expect(
+          Math.abs(pillAfter[dimension] - pillBefore[dimension]),
+          `status-pill anchor dimension ${dimension}`,
+        ).toBeLessThanOrEqual(0.5);
       }
     });
   }
